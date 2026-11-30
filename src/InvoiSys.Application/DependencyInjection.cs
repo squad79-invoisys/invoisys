@@ -16,6 +16,7 @@ using InvoiSys.Application.Documentos.ObterResumo;
 using InvoiSys.Application.Fontes.AlterarStatusFonte;
 using InvoiSys.Application.Fontes.AtualizarFonte;
 using InvoiSys.Application.Fontes.ConsultarFonte;
+using InvoiSys.Application.Fontes.ExportarFontes;
 using InvoiSys.Application.Fontes.CriarFonte;
 using InvoiSys.Application.Fontes.ImportarFontes;
 using InvoiSys.Application.Fontes.ListarFontes;
@@ -42,6 +43,7 @@ public static class DependencyInjection
 
         services.AddScoped<ICriarFonteUseCase, CriarFonteUseCase>();
         services.AddScoped<IImportarFontesUseCase, ImportarFontesUseCase>();
+        services.AddScoped<IExportarFontesUseCase, ExportarFontesUseCase>();
         services.AddScoped<IConsultarFonteUseCase, ConsultarFonteUseCase>();
         services.AddScoped<IListarFontesUseCase, ListarFontesUseCase>();
         services.AddScoped<IObterResumoFontesUseCase, ObterResumoFontesUseCase>();

@@ -55,6 +55,10 @@ public sealed class ListarContextoTests
             return Task.FromResult<(IReadOnlyList<Fonte>, int)>((
                 [new Fonte("Portal", "https://exemplo.com", TipoFonte.Rss, 30, Guid.NewGuid(), "Legislação")], 3));
         }
+        public Task<IReadOnlyList<Fonte>> ListarParaExportacaoAsync(
+            TipoFonte? tipo, StatusFonte? status, string? contexto, string? busca,
+            int limite, CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<Fonte>>([]);
     }
 
     private sealed class DocumentosStub : IDocumentoRepository

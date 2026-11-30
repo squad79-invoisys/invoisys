@@ -131,6 +131,10 @@ public sealed class CriarFonteUseCaseTests
             string? busca,
             CancellationToken cancellationToken) =>
             Task.FromResult<(IReadOnlyList<Fonte>, int)>(([], 0));
+        public Task<IReadOnlyList<Fonte>> ListarParaExportacaoAsync(
+            TipoFonte? tipo, StatusFonte? status, string? contexto, string? busca,
+            int limite, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Fonte>>([]);
     }
 
     private sealed class UnitOfWorkStub : IUnitOfWork

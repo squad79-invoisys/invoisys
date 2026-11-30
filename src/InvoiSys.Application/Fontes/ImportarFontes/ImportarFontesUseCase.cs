@@ -3,24 +3,25 @@ using System.Text;
 using FluentValidation;
 using InvoiSys.Application.Common.Abstractions;
 using InvoiSys.Application.Common.Exceptions;
+using InvoiSys.Application.Fontes.Arquivo;
 using InvoiSys.Application.Fontes.CriarFonte;
 using InvoiSys.Domain.Enums;
 using InvoiSys.Domain.Exceptions;
 
 namespace InvoiSys.Application.Fontes.ImportarFontes;
 
+/// <summary>
+/// Cadastra em lote as fontes de um arquivo JSON, XML ou CSV. Cada item passa
+/// pelo caso de uso de cadastro, de modo que as regras sejam as mesmas do
+/// cadastro manual; um item inválido é recusado sozinho, sem impedir os demais.
+/// </summary>
 public sealed class ImportarFontesUseCase(
     ICriarFonteUseCase criarFonteUseCase,
     ICurrentUser currentUser) : IImportarFontesUseCase
 {
     public const int TamanhoMaximoBytes = 1_048_576;
-    public const int LimiteLinhas = 100;
+    public const int LimiteItens = 100;
     public const string ContextoPadrao = "Outro";
-
-    private static readonly string[] ColunasObrigatorias =
-        ["nome", "url", "tipo", "periodicidade"];
-
-    private const string ColunaContexto = "contexto";
 
     public async Task<ImportarFontesResponse> ExecutarAsync(
         Stream arquivo,
@@ -30,55 +31,43 @@ public sealed class ImportarFontesUseCase(
             throw new UnauthorizedException("Usuário não autenticado.");
 
         var texto = await LerTextoAsync(arquivo, cancellationToken);
-        var conteudo = FontesCsvReader.Ler(texto);
-        var indices = MapearColunas(conteudo.Cabecalho);
+        var registros = LeitorFontesArquivo.Ler(texto);
 
-        if (conteudo.Registros.Count == 0)
-            throw new BusinessException("O arquivo não tem linhas de dados.");
+        if (registros.Count == 0)
+            throw new BusinessException("O arquivo não tem fontes.");
 
-        if (conteudo.Registros.Count > LimiteLinhas)
+        if (registros.Count > LimiteItens)
             throw new BusinessException(
-                $"O arquivo deve ter no máximo {LimiteLinhas} linhas de dados.");
+                $"O arquivo deve ter no máximo {LimiteItens} fontes.");
 
-        var rejeitadas = new List<LinhaRejeitada>();
+        var rejeitadas = new List<ItemRejeitado>();
         var urlsCadastradas = new Dictionary<string, int>(StringComparer.Ordinal);
         var cadastradas = 0;
 
-        foreach (var registro in conteudo.Registros)
+        foreach (var registro in registros)
         {
-            var motivo = await ProcessarRegistroAsync(
-                registro,
-                conteudo.Cabecalho.Count,
-                indices,
-                urlsCadastradas,
-                cancellationToken);
+            var motivo = await ProcessarAsync(registro, urlsCadastradas, cancellationToken);
 
             if (motivo is null)
                 cadastradas++;
             else
-                rejeitadas.Add(new LinhaRejeitada(registro.Linha, motivo));
+                rejeitadas.Add(new ItemRejeitado(registro.Posicao, motivo));
         }
 
-        return new ImportarFontesResponse(
-            conteudo.Registros.Count,
-            cadastradas,
-            rejeitadas);
+        return new ImportarFontesResponse(registros.Count, cadastradas, rejeitadas);
     }
 
-    private async Task<string?> ProcessarRegistroAsync(
-        RegistroCsv registro,
-        int totalColunas,
-        Dictionary<string, int> indices,
+    private async Task<string?> ProcessarAsync(
+        RegistroFonteArquivo registro,
         Dictionary<string, int> urlsCadastradas,
         CancellationToken cancellationToken)
     {
-        if (registro.Campos.Count != totalColunas)
-            return $"A linha tem {registro.Campos.Count} colunas, mas o cabeçalho tem {totalColunas}.";
+        if (registro.ErroLeitura is not null)
+            return registro.ErroLeitura;
 
-        var nome = registro.Campos[indices["nome"]];
-        var url = registro.Campos[indices["url"]].Trim();
-        var tipoTexto = registro.Campos[indices["tipo"]].Trim();
-        var periodicidadeTexto = registro.Campos[indices["periodicidade"]].Trim();
+        var url = registro.Url.Trim();
+        var tipoTexto = registro.Tipo.Trim();
+        var periodicidadeTexto = registro.Periodicidade.Trim();
 
         var tipoNome = Enum.GetNames<TipoFonte>().FirstOrDefault(
             n => string.Equals(n, tipoTexto, StringComparison.OrdinalIgnoreCase));
@@ -94,19 +83,21 @@ public sealed class ImportarFontesUseCase(
                 out var periodicidade))
             return $"Periodicidade inválida: '{periodicidadeTexto}'. Informe um número inteiro de minutos.";
 
-        var contexto = indices.TryGetValue(ColunaContexto, out var indiceContexto)
-            ? registro.Campos[indiceContexto].Trim()
-            : string.Empty;
+        var contexto = registro.Contexto.Trim();
         if (string.IsNullOrWhiteSpace(contexto))
             contexto = ContextoPadrao;
 
-        if (urlsCadastradas.TryGetValue(url, out var linhaAnterior))
-            return $"URL repetida no arquivo (já cadastrada pela linha {linhaAnterior}).";
+        var seletor = string.IsNullOrWhiteSpace(registro.SeletorConteudo)
+            ? null
+            : registro.SeletorConteudo.Trim();
+
+        if (urlsCadastradas.TryGetValue(url, out var posicaoAnterior))
+            return $"URL repetida no arquivo (já cadastrada pela linha {posicaoAnterior}).";
 
         try
         {
             await criarFonteUseCase.ExecutarAsync(
-                new CriarFonteRequest(nome, url, tipo, periodicidade, contexto),
+                new CriarFonteRequest(registro.Nome, url, tipo, periodicidade, contexto, seletor),
                 cancellationToken);
         }
         catch (ValidationException ex)
@@ -124,32 +115,8 @@ public sealed class ImportarFontesUseCase(
             return ex.Message;
         }
 
-        urlsCadastradas[url] = registro.Linha;
+        urlsCadastradas[url] = registro.Posicao;
         return null;
-    }
-
-    private static Dictionary<string, int> MapearColunas(IReadOnlyList<string> cabecalho)
-    {
-        var indices = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-
-        for (var i = 0; i < cabecalho.Count; i++)
-        {
-            var coluna = cabecalho[i];
-            if (!ColunasObrigatorias.Contains(coluna, StringComparer.OrdinalIgnoreCase) &&
-                !string.Equals(coluna, ColunaContexto, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            if (!indices.TryAdd(coluna, i))
-                throw new BusinessException(
-                    $"A coluna '{coluna.ToLowerInvariant()}' aparece mais de uma vez no cabeçalho.");
-        }
-
-        var ausentes = ColunasObrigatorias.Where(c => !indices.ContainsKey(c)).ToList();
-        if (ausentes.Count > 0)
-            throw new BusinessException(
-                $"Colunas obrigatórias ausentes: {string.Join(", ", ausentes)}.");
-
-        return indices;
     }
 
     private static async Task<string> LerTextoAsync(
@@ -171,7 +138,7 @@ public sealed class ImportarFontesUseCase(
         }
 
         if (total == 0)
-            throw new BusinessException("O arquivo CSV está vazio.");
+            throw new BusinessException("O arquivo está vazio.");
 
         var utf8 = new UTF8Encoding(
             encoderShouldEmitUTF8Identifier: false,

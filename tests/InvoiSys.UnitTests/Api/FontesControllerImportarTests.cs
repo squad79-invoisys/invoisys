@@ -8,6 +8,7 @@ using InvoiSys.Application.Fontes.AlterarStatusFonte;
 using InvoiSys.Application.Fontes.AtualizarFonte;
 using InvoiSys.Application.Fontes.ConsultarFonte;
 using InvoiSys.Application.Fontes.CriarFonte;
+using InvoiSys.Application.Fontes.ExportarFontes;
 using InvoiSys.Application.Fontes.ImportarFontes;
 using InvoiSys.Application.Fontes.ListarFontes;
 using InvoiSys.Application.Fontes.ObterResumo;
@@ -38,7 +39,7 @@ public sealed class FontesControllerImportarTests
         var esperado = new ImportarFontesResponse(
             3,
             2,
-            [new LinhaRejeitada(3, "Tipo inválido: 'Xml'. Use Rss, Atom, WebHtml ou Pdf.")]);
+            [new ItemRejeitado(3, "Tipo inválido: 'Xml'. Use Rss, Atom, WebHtml ou Pdf.")]);
         var useCase = new ImportarFontesUseCaseStub(esperado);
         var controller = CriarController(useCase);
         var bytes = Encoding.UTF8.GetBytes("nome,url,tipo,periodicidade\n");
@@ -52,7 +53,7 @@ public sealed class FontesControllerImportarTests
         var envelope = ok.Value.Should()
             .BeOfType<ApiResponse<ImportarFontesResponse>>().Subject;
         envelope.Sucesso.Should().BeTrue();
-        envelope.Mensagem.Should().Be("2 fonte(s) cadastrada(s) e 1 linha(s) rejeitada(s).");
+        envelope.Mensagem.Should().Be("2 fonte(s) cadastrada(s) e 1 item(ns) rejeitado(s).");
         envelope.Dados.Should().BeSameAs(esperado);
         useCase.Chamadas.Should().Be(1);
         useCase.TextoRecebido.Should().Be("nome,url,tipo,periodicidade\n");
@@ -66,7 +67,8 @@ public sealed class FontesControllerImportarTests
             new NaoUsado(),
             new NaoUsado(),
             new NaoUsado(),
-            importar);
+            importar,
+            new NaoUsado());
 
     private sealed class ImportarFontesUseCaseStub(
         ImportarFontesResponse resposta) : IImportarFontesUseCase
@@ -91,8 +93,13 @@ public sealed class FontesControllerImportarTests
         IListarFontesUseCase,
         IObterResumoFontesUseCase,
         IAtualizarFonteUseCase,
-        IAlterarStatusFonteUseCase
+        IAlterarStatusFonteUseCase,
+        IExportarFontesUseCase
     {
+        Task<InvoiSys.Application.Common.Arquivos.ArquivoExportado> IExportarFontesUseCase.ExecutarAsync(
+            ExportarFontesRequest request, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         Task<FonteResponse> ICriarFonteUseCase.ExecutarAsync(
             CriarFonteRequest request, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

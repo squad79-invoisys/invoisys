@@ -134,6 +134,10 @@ public sealed class ColetaAutomaticaWorkerTests
             int pagina, int tamanhoPagina, TipoFonte? tipo, StatusFonte? status,
             string? contexto, string? busca, CancellationToken token) =>
             throw new NotSupportedException();
+        public Task<IReadOnlyList<Fonte>> ListarParaExportacaoAsync(
+            TipoFonte? tipo, StatusFonte? status, string? contexto, string? busca,
+            int limite, CancellationToken token) =>
+            throw new NotSupportedException();
     }
 
     private sealed class ExecucaoStub : IExecucaoColetaRepository

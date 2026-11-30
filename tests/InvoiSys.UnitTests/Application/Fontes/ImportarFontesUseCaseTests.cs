@@ -24,7 +24,7 @@ public sealed class ImportarFontesUseCaseTests
         var response = await ambiente.ImportarAsync(
             Cabecalho + "\nPortal A,https://a.com/feed.xml,Rss,30\nPortal B,https://b.com/atom,atom,60\n");
 
-        response.TotalLinhas.Should().Be(2);
+        response.TotalItens.Should().Be(2);
         response.Cadastradas.Should().Be(2);
         response.Rejeitadas.Should().BeEmpty();
         ambiente.Repository.Adicionadas.Should().HaveCount(2);
@@ -73,12 +73,12 @@ public sealed class ImportarFontesUseCaseTests
 
         var response = await ambiente.ImportarAsync(csv);
 
-        response.TotalLinhas.Should().Be(10);
+        response.TotalItens.Should().Be(10);
         response.Cadastradas.Should().Be(2);
         ambiente.Repository.Adicionadas.Select(f => f.Nome)
             .Should().Equal("Valida 1", "Valida 2");
         ambiente.UnitOfWork.Commits.Should().Be(2);
-        response.Rejeitadas.Select(r => r.Linha)
+        response.Rejeitadas.Select(r => r.Posicao)
             .Should().Equal(3, 4, 5, 6, 7, 8, 9, 10);
 
         Motivo(response, 3).Should().Be("Tipo inválido: 'Xml'. Use Rss, Atom, WebHtml ou Pdf.");
@@ -102,7 +102,7 @@ public sealed class ImportarFontesUseCaseTests
 
         response.Cadastradas.Should().Be(1);
         var rejeitada = response.Rejeitadas.Should().ContainSingle().Subject;
-        rejeitada.Linha.Should().Be(3);
+        rejeitada.Posicao.Should().Be(3);
         rejeitada.Motivo.Should().Be(
             "URL repetida no arquivo (já cadastrada pela linha 2).");
     }
@@ -116,7 +116,7 @@ public sealed class ImportarFontesUseCaseTests
         var response = await ambiente.ImportarAsync(csv);
 
         response.Cadastradas.Should().Be(1);
-        response.Rejeitadas.Should().ContainSingle().Which.Linha.Should().Be(2);
+        response.Rejeitadas.Should().ContainSingle().Which.Posicao.Should().Be(2);
         ambiente.Repository.Adicionadas.Should().ContainSingle()
             .Which.Nome.Should().Be("B");
     }
@@ -133,11 +133,11 @@ public sealed class ImportarFontesUseCaseTests
 
         var response = await ambiente.ImportarAsync(csv);
 
-        response.TotalLinhas.Should().Be(2);
+        response.TotalItens.Should().Be(2);
         response.Cadastradas.Should().Be(1);
         ambiente.Repository.Adicionadas.Should().ContainSingle().Which.Should().Match<Fonte>(
             f => f.Nome == "Portal, \"Fiscal\"" && f.Tipo == TipoFonte.WebHtml);
-        response.Rejeitadas.Should().ContainSingle().Which.Linha.Should().Be(5);
+        response.Rejeitadas.Should().ContainSingle().Which.Posicao.Should().Be(5);
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class ImportarFontesUseCaseTests
 
         var act = await ambiente.ImportarEsperandoErroAsync(Corpo(Cabecalho + "\n"));
 
-        act.Message.Should().Be("O arquivo não tem linhas de dados.");
+        act.Message.Should().Be("O arquivo não tem fontes.");
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public sealed class ImportarFontesUseCaseTests
 
         var act = await ambiente.ImportarEsperandoErroAsync(Corpo(csv.ToString()));
 
-        act.Message.Should().Be("O arquivo deve ter no máximo 100 linhas de dados.");
+        act.Message.Should().Be("O arquivo deve ter no máximo 100 fontes.");
     }
 
     [Fact]
@@ -282,7 +282,7 @@ public sealed class ImportarFontesUseCaseTests
     }
 
     private static string Motivo(ImportarFontesResponse response, int linha) =>
-        response.Rejeitadas.Single(r => r.Linha == linha).Motivo;
+        response.Rejeitadas.Single(r => r.Posicao == linha).Motivo;
 
     private static MemoryStream Corpo(string csv) =>
         new(new UTF8Encoding(false).GetBytes(csv));
@@ -381,6 +381,10 @@ public sealed class ImportarFontesUseCaseTests
             string? busca,
             CancellationToken cancellationToken) =>
             Task.FromResult<(IReadOnlyList<Fonte>, int)>(([], 0));
+        public Task<IReadOnlyList<Fonte>> ListarParaExportacaoAsync(
+            TipoFonte? tipo, StatusFonte? status, string? contexto, string? busca,
+            int limite, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Fonte>>([]);
 
         public Task<IReadOnlyList<Guid>> ListarIdsAtivasVencidasAsync(
             DateTimeOffset agoraUtc,

@@ -1,0 +1,22 @@
+.importar-upload { display:block; width:100%; }
+.importar-drop { background:#fafbfc; border:1px dashed #c8d1db; border-radius:8px; color:#5e697a; padding:22px 16px; text-transform:none; width:100%; }
+.importar-drop:hover { background:#f3f6f9; border-color:#0a9e40; }
+.importar-drop ::deep .mud-button-label { align-items:center; display:flex; flex-direction:column; gap:4px; text-align:center; }
+.importar-drop-titulo { color:#141c29; font-size:var(--fs-body); }
+.importar-drop-ajuda { color:#8a94a3; font-size:var(--fs-small); }
+.importar-arquivo { align-items:center; background:#f6f8fa; border-radius:8px; color:#141c29; display:flex; gap:8px; margin-top:12px; padding:6px 8px 6px 12px; }
+.importar-arquivo-nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.importar-arquivo-tamanho { color:#8a94a3; font-size:var(--fs-small); white-space:nowrap; }
+.importar-erro { margin-top:12px; }
+.importar-ajuda { color:#8a94a3; display:block; margin-top:12px; }
+.importar-totais { display:flex; gap:10px; }
+.importar-total { border-radius:8px; flex:1; padding:12px; }
+.importar-total span { display:block; font-size:var(--fs-small); }
+.importar-total strong { display:block; font-size:22px; font-weight:600; margin-top:2px; }
+.importar-total-ok { background:#e0f7e8; color:#0a6e2e; }
+.importar-total-ok strong { color:#0a9e40; }
+.importar-total-recusa { background:#fff2db; color:#8a5a05; }
+.importar-total-recusa strong { color:#d97706; }
+.importar-rejeitadas { margin-top:14px; max-height:240px; overflow:auto; }
+.importar-rejeitadas td,.importar-rejeitadas th { font-size:var(--fs-small); }
+.importar-rejeitadas td:first-child,.importar-rejeitadas th:first-child { width:64px; }

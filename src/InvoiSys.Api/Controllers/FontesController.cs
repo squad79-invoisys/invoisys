@@ -5,6 +5,7 @@ using InvoiSys.Application.Fontes.AlterarStatusFonte;
 using InvoiSys.Application.Fontes.AtualizarFonte;
 using InvoiSys.Application.Fontes.ConsultarFonte;
 using InvoiSys.Application.Fontes.CriarFonte;
+using InvoiSys.Application.Fontes.ExportarFontes;
 using InvoiSys.Application.Fontes.ImportarFontes;
 using InvoiSys.Application.Fontes.ListarFontes;
 using InvoiSys.Application.Fontes.ObterResumo;
@@ -24,7 +25,8 @@ public sealed class FontesController(
     IObterResumoFontesUseCase obterResumoFontesUseCase,
     IAtualizarFonteUseCase atualizarFonteUseCase,
     IAlterarStatusFonteUseCase alterarStatusFonteUseCase,
-    IImportarFontesUseCase importarFontesUseCase) : ControllerBase
+    IImportarFontesUseCase importarFontesUseCase,
+    IExportarFontesUseCase exportarFontesUseCase) : ControllerBase
 {
     [HttpPost]
     [Authorize(Roles = "Administrador,Operador")]
@@ -63,17 +65,19 @@ public sealed class FontesController(
     [RequestSizeLimit(2_097_152)]
     [RequestFormLimits(MultipartBodyLengthLimit = 2_097_152)]
     [SwaggerOperation(
-        Summary = "Importa fontes em lote por CSV",
-        Description = "Recebe um arquivo CSV (UTF-8, até 1 MB e 100 linhas de dados) no campo 'arquivo', "
-            + "com cabeçalho contendo as colunas nome, url, tipo (Rss, Atom, WebHtml ou Pdf) e periodicidade "
-            + "(minutos); a coluna contexto é opcional (padrão \"Outro\"). O separador pode ser vírgula "
-            + "ou ponto e vírgula. As linhas válidas são cadastradas mesmo que outras sejam inválidas; "
-            + "as rejeitadas são listadas com o número da linha e o motivo.",
+        Summary = "Importa fontes em lote por arquivo",
+        Description = "Recebe no campo 'arquivo' um JSON, XML ou CSV em UTF-8, com até 1 MB e 100 fontes. "
+            + "O formato é reconhecido pelo conteúdo, não pela extensão. Cada fonte informa nome, url, "
+            + "tipo (Rss, Atom, WebHtml ou Pdf) e periodicidade em minutos; contexto (padrão \"Outro\") e "
+            + "seletorConteudo são opcionais. No CSV os campos são colunas e o separador pode ser vírgula "
+            + "ou ponto e vírgula; no XML, um elemento <fonte> por fonte. As fontes válidas são cadastradas "
+            + "mesmo que outras sejam inválidas; as rejeitadas são listadas com a posição e o motivo. "
+            + "É o mesmo formato gerado pela exportação, então o arquivo exportado pode ser reimportado.",
         OperationId = "ImportarFontes",
         Tags = ["Fontes"])]
     [SwaggerResponse(
         StatusCodes.Status200OK,
-        "Importação processada; veja as linhas rejeitadas.",
+        "Importação processada; veja os itens rejeitados.",
         typeof(ApiResponse<ImportarFontesResponse>))]
     [SwaggerResponse(
         StatusCodes.Status400BadRequest,
@@ -84,7 +88,7 @@ public sealed class FontesController(
         CancellationToken cancellationToken)
     {
         if (arquivo is null)
-            throw new BusinessException("Envie o arquivo CSV no campo 'arquivo'.");
+            throw new BusinessException("Envie o arquivo no campo 'arquivo'.");
 
         await using var stream = arquivo.OpenReadStream();
         var response = await importarFontesUseCase.ExecutarAsync(
@@ -92,8 +96,35 @@ public sealed class FontesController(
             cancellationToken);
 
         return Ok(ApiResponse<ImportarFontesResponse>.Ok(
-            $"{response.Cadastradas} fonte(s) cadastrada(s) e {response.Rejeitadas.Count} linha(s) rejeitada(s).",
+            $"{response.Cadastradas} fonte(s) cadastrada(s) e {response.Rejeitadas.Count} item(ns) rejeitado(s).",
             response));
+    }
+
+    [HttpGet("exportar")]
+    [SwaggerOperation(
+        Summary = "Exporta as fontes cadastradas",
+        Description = "Gera um arquivo com as fontes que atendem ao filtro aplicado, nos formatos json "
+            + "(padrão), xml ou csv. O arquivo traz apenas os dados do cadastro — nome, url, tipo, "
+            + "periodicidade, contexto e seletorConteudo — e pode ser reimportado em outro ambiente.",
+        OperationId = "ExportarFontes",
+        Tags = ["Fontes"])]
+    [SwaggerResponse(
+        StatusCodes.Status200OK,
+        "Arquivo com as fontes.",
+        typeof(FileContentResult),
+        "application/json")]
+    public async Task<IActionResult> ExportarAsync(
+        [FromQuery] ExportarFontesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var arquivo = await exportarFontesUseCase.ExecutarAsync(
+            request,
+            cancellationToken);
+
+        return File(
+            arquivo.Conteudo,
+            arquivo.ContentType,
+            arquivo.NomeArquivo);
     }
 
     [HttpGet("{id:guid}")]

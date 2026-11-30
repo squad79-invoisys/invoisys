@@ -1,0 +1,223 @@
+@implements IDisposable
+@using System.Net
+@using InvoiSys.Application.Fontes.ImportarFontes
+@using InvoiSys.Web.Clients
+@using Microsoft.AspNetCore.Components.Forms
+@using Refit
+@inject IFontesClient FontesClient
+
+<MudDialog>
+    <DialogContent>
+        @if (_resultado is null)
+        {
+            <MudFileUpload T="IBrowserFile" FilesChanged="Selecionar" Accept=".json,.xml,.csv"
+                           MaximumFileCount="1" Class="importar-upload">
+                <CustomContent Context="upload">
+                    @* Botão em vez de div para que o teclado alcance o seletor de arquivo. *@
+                    <MudButton Variant="Variant.Text" Class="importar-drop" Disabled="_enviando"
+                               OnClick="@(() => upload.OpenFilePickerAsync())">
+                        <MudIcon Icon="@Icons.Material.Outlined.UploadFile" Size="Size.Large" />
+                        <span class="importar-drop-titulo">Escolher arquivo</span>
+                        <span class="importar-drop-ajuda">
+                            JSON, XML ou CSV · até 1 MB · @ImportarFontesUseCase.LimiteItens fontes
+                        </span>
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
+
+            @if (_arquivo is not null)
+            {
+                <div class="importar-arquivo">
+                    <MudIcon Icon="@Icons.Material.Outlined.Description" Size="Size.Small" />
+                    <span class="importar-arquivo-nome" title="@_arquivo.Name">@_arquivo.Name</span>
+                    <span class="importar-arquivo-tamanho">@FormatarTamanho(_arquivo.Size)</span>
+                    <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="Size.Small"
+                                   Disabled="_enviando" OnClick="Limpar" aria-label="Remover arquivo" />
+                </div>
+            }
+
+            @if (_erro is not null)
+            {
+                <MudAlert Severity="Severity.Error" Class="importar-erro" Dense="true">@_erro</MudAlert>
+            }
+
+            <MudText Typo="Typo.caption" Class="importar-ajuda">
+                Fontes com URL já cadastrada são recusadas. As demais entram normalmente.
+            </MudText>
+        }
+        else
+        {
+            <div class="importar-totais">
+                <div class="importar-total importar-total-ok">
+                    <span>Cadastradas</span>
+                    <strong>@_resultado.Cadastradas</strong>
+                </div>
+                <div class="importar-total importar-total-recusa">
+                    <span>Rejeitadas</span>
+                    <strong>@_resultado.Rejeitadas.Count</strong>
+                </div>
+            </div>
+
+            @if (_resultado.Rejeitadas.Count > 0)
+            {
+                <MudSimpleTable Dense="true" Hover="true" Class="importar-rejeitadas">
+                    <thead>
+                        <tr><th>Item</th><th>Motivo</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in _resultado.Rejeitadas)
+                        {
+                            <tr>
+                                <td>@item.Posicao</td>
+                                <td title="@item.Motivo">@item.Motivo</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+
+            <MudText Typo="Typo.caption" Class="importar-ajuda">
+                @(_resultado.Cadastradas > 0
+                    ? $"{_resultado.Cadastradas} fonte(s) já estão na listagem."
+                    : "Nenhuma fonte foi cadastrada.")
+            </MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_resultado is null)
+        {
+            <MudButton Variant="Variant.Text" Disabled="_enviando" OnClick="Cancelar">Cancelar</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       Disabled="@(_arquivo is null || _enviando)" OnClick="ImportarAsync">
+                @(_enviando ? "Importando..." : "Importar")
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Fechar">Fechar</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private readonly CancellationTokenSource _cancellationTokenSource = new();
+    private IBrowserFile? _arquivo;
+    private ImportarFontesResponse? _resultado;
+    private string? _erro;
+    private bool _enviando;
+
+    private void Selecionar(IBrowserFile? arquivo)
+    {
+        _arquivo = arquivo;
+        _erro = arquivo is not null && arquivo.Size > ImportarFontesUseCase.TamanhoMaximoBytes
+            ? "O arquivo deve ter no máximo 1 MB."
+            : null;
+    }
+
+    private void Limpar()
+    {
+        _arquivo = null;
+        _erro = null;
+    }
+
+    private async Task ImportarAsync()
+    {
+        if (_arquivo is null || _erro is not null)
+            return;
+
+        _enviando = true;
+        _erro = null;
+
+        try
+        {
+            await using var conteudo = _arquivo.OpenReadStream(
+                ImportarFontesUseCase.TamanhoMaximoBytes, _cancellationTokenSource.Token);
+
+            var parte = new StreamPart(conteudo, _arquivo.Name, TipoDe(_arquivo));
+            var response = await FontesClient.ImportarAsync(parte, _cancellationTokenSource.Token);
+
+            if (!response.Sucesso)
+            {
+                _erro = response.Mensagem;
+                return;
+            }
+
+            _resultado = response.Dados;
+        }
+        catch (OperationCanceledException) when (_cancellationTokenSource.IsCancellationRequested)
+        {
+        }
+        catch (Refit.ApiException exception)
+        {
+            _erro = await MensagemDeErroAsync(exception);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            _erro = "Não foi possível importar o arquivo. Tente novamente.";
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+
+    // O tipo vem da extensão só para o cabeçalho do envio; quem decide o formato
+    // de verdade é a API, lendo o conteúdo.
+    private static string TipoDe(IBrowserFile arquivo) =>
+        Path.GetExtension(arquivo.Name).ToLowerInvariant() switch
+        {
+            ".json" => "application/json",
+            ".xml" => "application/xml",
+            ".csv" => "text/csv",
+            _ => "application/octet-stream"
+        };
+
+    private static string FormatarTamanho(long bytes) =>
+        bytes < 1024 ? $"{bytes} B"
+        : bytes < 1024 * 1024 ? $"{bytes / 1024d:0.#} KB"
+        : $"{bytes / (1024d * 1024d):0.#} MB";
+
+    private static async Task<string> MensagemDeErroAsync(Refit.ApiException exception)
+    {
+        if (exception.StatusCode == HttpStatusCode.Unauthorized)
+            return "Sua sessão expirou. Entre novamente.";
+
+        if (exception.StatusCode == HttpStatusCode.Forbidden)
+            return "Você não tem permissão para importar fontes.";
+
+        var corpo = exception.Content;
+        if (!string.IsNullOrWhiteSpace(corpo))
+        {
+            try
+            {
+                var resposta = System.Text.Json.JsonSerializer.Deserialize<
+                    InvoiSys.Application.Common.Responses.ApiResponse<object>>(
+                    corpo,
+                    new System.Text.Json.JsonSerializerOptions(
+                        System.Text.Json.JsonSerializerDefaults.Web));
+
+                if (!string.IsNullOrWhiteSpace(resposta?.Mensagem))
+                    return resposta.Mensagem;
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+        }
+
+        await Task.CompletedTask;
+        return "Não foi possível importar o arquivo. Tente novamente.";
+    }
+
+    private void Cancelar() => MudDialog.Cancel();
+
+    private void Fechar() => MudDialog.Close(DialogResult.Ok(_resultado?.Cadastradas ?? 0));
+
+    public void Dispose()
+    {
+        _cancellationTokenSource.Cancel();
+        _cancellationTokenSource.Dispose();
+    }
+}

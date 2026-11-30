@@ -1,5 +1,6 @@
 using System.Text;
 using FluentAssertions;
+using InvoiSys.Application.Common.Arquivos;
 using InvoiSys.Application.Historico.ExportarHistorico;
 using InvoiSys.Domain.Entities;
 using InvoiSys.Domain.Enums;

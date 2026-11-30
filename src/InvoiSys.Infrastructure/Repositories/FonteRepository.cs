@@ -59,6 +59,37 @@ public sealed class FonteRepository(
         string? busca,
         CancellationToken cancellationToken)
     {
+        var query = Filtrar(tipo, status, contexto, busca);
+
+        var total = await query.CountAsync(cancellationToken);
+
+        var itens = await query
+            .OrderBy(fonte => fonte.Nome)
+            .Skip((pagina - 1) * tamanhoPagina)
+            .Take(tamanhoPagina)
+            .ToListAsync(cancellationToken);
+
+        return (itens, total);
+    }
+
+    public async Task<IReadOnlyList<Fonte>> ListarParaExportacaoAsync(
+        TipoFonte? tipo,
+        StatusFonte? status,
+        string? contexto,
+        string? busca,
+        int limite,
+        CancellationToken cancellationToken) =>
+        await Filtrar(tipo, status, contexto, busca)
+            .OrderBy(fonte => fonte.Nome)
+            .Take(limite)
+            .ToListAsync(cancellationToken);
+
+    private IQueryable<Fonte> Filtrar(
+        TipoFonte? tipo,
+        StatusFonte? status,
+        string? contexto,
+        string? busca)
+    {
         var query = dbContext.Fontes
             .AsNoTracking()
             .AsQueryable();
@@ -82,14 +113,6 @@ public sealed class FonteRepository(
                 EF.Functions.ILike(fonte.Url, $"%{busca}%"));
         }
 
-        var total = await query.CountAsync(cancellationToken);
-
-        var itens = await query
-            .OrderBy(fonte => fonte.Nome)
-            .Skip((pagina - 1) * tamanhoPagina)
-            .Take(tamanhoPagina)
-            .ToListAsync(cancellationToken);
-
-        return (itens, total);
+        return query;
     }
 }

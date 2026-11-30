@@ -1,8 +1,11 @@
 namespace InvoiSys.Application.Fontes.ImportarFontes;
 
 public sealed record ImportarFontesResponse(
-    int TotalLinhas,
+    int TotalItens,
     int Cadastradas,
-    IReadOnlyList<LinhaRejeitada> Rejeitadas);
+    IReadOnlyList<ItemRejeitado> Rejeitadas);
 
-public sealed record LinhaRejeitada(int Linha, string Motivo);
+/// <param name="Posicao">
+/// Onde o item está no arquivo: a linha, no CSV; a ordem na lista, no JSON e no XML.
+/// </param>
+public sealed record ItemRejeitado(int Posicao, string Motivo);

@@ -53,6 +53,10 @@ public sealed class ExecutarColetaManualContextoTests
         public Task<(IReadOnlyList<Fonte> Itens, int Total)> ListarAsync(int pagina, int tamanhoPagina,
             TipoFonte? tipo, StatusFonte? status, string? contexto, string? busca, CancellationToken token) =>
             Task.FromResult<(IReadOnlyList<Fonte>, int)>(([], 0));
+        public Task<IReadOnlyList<Fonte>> ListarParaExportacaoAsync(
+            TipoFonte? tipo, StatusFonte? status, string? contexto, string? busca,
+            int limite, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Fonte>>([]);
     }
 
     private sealed class ExecucoesStub : IExecucaoColetaRepository

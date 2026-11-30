@@ -649,9 +649,17 @@ ConsultarFonte
 ListarFontes
 AtualizarFonte
 AlterarStatusFonte
+ImportarFontes
+ExportarFontes
 ```
 
 `AlterarStatusFonteUseCase` é usado tanto para ativar quanto para desativar.
+
+`ImportarFontes` e `ExportarFontes` trabalham sobre o mesmo arquivo, nos formatos JSON, XML e CSV. O arquivo traz apenas os dados do cadastro — `nome`, `url`, `tipo`, `periodicidade` (ou `periodicidadeMinutos`), `contexto` e `seletorConteudo` — sem identificador, datas ou usuário, de modo que possa ser importado em outro ambiente sem edição.
+
+Na importação o formato é reconhecido pelo conteúdo do arquivo, nunca pela extensão, e cada item passa pelo `CriarFonteUseCase`: as regras são as mesmas do cadastro manual, e um item inválido é recusado sozinho, com a posição e o motivo, sem impedir os demais. Os limites são 1 MB e 100 fontes por arquivo. O XML é lido com DTD proibida e sem resolvedor externo, para que um arquivo enviado pelo usuário não alcance recursos do servidor.
+
+Na exportação valem os mesmos filtros da listagem, para que o arquivo traga o que está na tela. No CSV, campos iniciados por `=`, `+`, `-` ou `@` recebem um apóstrofo, que a importação remove: a planilha não avalia o campo como fórmula e o arquivo volta igual ao que saiu.
 
 ## 4.8 Casos de uso de coletas
 
@@ -3398,6 +3406,7 @@ Esta tabela registra os endpoints encontrados nos Controllers atuais.
 | POST | `/api/auth/logout` | anônimo |
 | POST | `/api/fontes` | Administrador, Operador |
 | POST | `/api/fontes/importar` | Administrador, Operador |
+| GET | `/api/fontes/exportar` | autenticado |
 | GET | `/api/fontes/{id}` | autenticado |
 | GET | `/api/fontes` | autenticado |
 | PUT | `/api/fontes/{id}` | Administrador, Operador |

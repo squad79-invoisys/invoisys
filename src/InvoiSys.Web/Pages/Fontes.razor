@@ -4,12 +4,14 @@
 @using System.Net
 @using InvoiSys.Application.Coletas
 @using InvoiSys.Application.Fontes
+@using InvoiSys.Application.Fontes.Arquivo
 @using InvoiSys.Domain.Enums
 @using InvoiSys.Web.Components.Fontes
 @inject IFontesClient FontesClient
 @inject IColetasClient ColetasClient
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
 <PageTitle>Fontes - InvoiSys</PageTitle>
 
@@ -37,12 +39,38 @@
                    aria-label="Filtrar por periodicidade">
             <MudSelectItem Value="@("Todas")">Todas</MudSelectItem>
         </MudSelect>
-        <AuthorizeView Roles="Administrador,Operador" Context="newSourceAuthorization">
-            <Authorized>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
-                           OnClick="AbrirCadastroAsync" Class="nova-fonte-button">Nova fonte</MudButton>
-            </Authorized>
-        </AuthorizeView>
+        <div class="fontes-acoes">
+            <AuthorizeView Roles="Administrador,Operador" Context="importAuthorization">
+                <Authorized>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.FileUpload"
+                               Disabled="_exportando" OnClick="AbrirImportacaoAsync"
+                               Class="acao-secundaria">Importar</MudButton>
+                </Authorized>
+            </AuthorizeView>
+
+            <MudMenu Disabled="_exportando" aria-label="Exportar fontes">
+                <ActivatorContent>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.FileDownload"
+                               EndIcon="@Icons.Material.Outlined.ExpandMore"
+                               Disabled="_exportando" Class="acao-secundaria">
+                        @(_exportando ? "Exportando..." : "Exportar")
+                    </MudButton>
+                </ActivatorContent>
+                <ChildContent>
+                    <MudMenuItem OnClick="@(() => ExportarAsync(FormatoArquivoFontes.Json))">Exportar em JSON</MudMenuItem>
+                    <MudMenuItem OnClick="@(() => ExportarAsync(FormatoArquivoFontes.Xml))">Exportar em XML</MudMenuItem>
+                    <MudMenuItem OnClick="@(() => ExportarAsync(FormatoArquivoFontes.Csv))">Exportar em CSV</MudMenuItem>
+                </ChildContent>
+            </MudMenu>
+
+            <AuthorizeView Roles="Administrador,Operador" Context="newSourceAuthorization">
+                <Authorized>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                               OnClick="AbrirCadastroAsync" Class="nova-fonte-button">Nova fonte</MudButton>
+                </Authorized>
+            </AuthorizeView>
+        </div>
     </div>
 
     <div class="fontes-summary" aria-label="Resumo das fontes">
@@ -185,6 +213,7 @@
     private FonteResponse? _fonteSelecionada;
     private Guid? _fonteEmAlteracaoId;
     private string? _contextoFiltro;
+    private bool _exportando;
 
     // A API aceita no máximo 100 itens por página (ListarColetasValidator).
     private const int TamanhoMaximoPagina = 100;
@@ -261,6 +290,65 @@
         {
             await CarregarFontesAsync();
             Snackbar.Add("Fonte criada com sucesso.", Severity.Success);
+        }
+    }
+
+    private async Task AbrirImportacaoAsync()
+    {
+        var options = new DialogOptions
+        {
+            CloseButton = true,
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.Small,
+            FullWidth = true
+        };
+
+        var dialog = await DialogService.ShowAsync<ImportarFontesDialog>("Importar fontes", options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: int cadastradas } && cadastradas > 0)
+        {
+            await CarregarFontesAsync();
+            Snackbar.Add($"{cadastradas} fonte(s) importada(s).", Severity.Success);
+        }
+    }
+
+    private async Task ExportarAsync(FormatoArquivoFontes formato)
+    {
+        _exportando = true;
+        try
+        {
+            // Leva o filtro da tela, para que o arquivo traga o que o usuário está vendo.
+            using var response = await FontesClient.ExportarAsync(
+                formato,
+                contexto: _contextoFiltro,
+                cancellationToken: _cancellationTokenSource.Token);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Não foi possível exportar as fontes.", Severity.Error);
+                return;
+            }
+
+            var conteudo = await response.Content.ReadAsByteArrayAsync(_cancellationTokenSource.Token);
+            var nomeArquivo = response.Content.Headers.ContentDisposition?.FileNameStar
+                ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                ?? $"fontes-{DateTime.Now:yyyyMMdd-HHmmss}.{formato.ToString().ToLowerInvariant()}";
+
+            var contentType = response.Content.Headers.ContentType?.MediaType
+                ?? "application/octet-stream";
+
+            await JS.InvokeVoidAsync("invoisys.baixarArquivo", nomeArquivo, contentType, conteudo);
+        }
+        catch (OperationCanceledException) when (_cancellationTokenSource.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            Snackbar.Add("Não foi possível exportar as fontes.", Severity.Error);
+        }
+        finally
+        {
+            _exportando = false;
         }
     }
 
