@@ -48,20 +48,16 @@
                 </Authorized>
             </AuthorizeView>
 
-            <MudMenu Disabled="_exportando" aria-label="Exportar fontes">
-                <ActivatorContent>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Outlined.FileDownload"
-                               EndIcon="@Icons.Material.Outlined.ExpandMore"
-                               Disabled="_exportando" Class="acao-secundaria">
-                        @(_exportando ? "Exportando..." : "Exportar")
-                    </MudButton>
-                </ActivatorContent>
-                <ChildContent>
-                    <MudMenuItem OnClick="@(() => ExportarAsync(FormatoArquivoFontes.Json))">Exportar em JSON</MudMenuItem>
-                    <MudMenuItem OnClick="@(() => ExportarAsync(FormatoArquivoFontes.Xml))">Exportar em XML</MudMenuItem>
-                    <MudMenuItem OnClick="@(() => ExportarAsync(FormatoArquivoFontes.Csv))">Exportar em CSV</MudMenuItem>
-                </ChildContent>
+            @* Sem ActivatorContent de propósito: ali o clique teria de ser ligado à mão,
+               e o botão próprio do MudMenu já vem ligado. *@
+            <MudMenu Variant="Variant.Outlined" Color="Color.Primary"
+                     StartIcon="@Icons.Material.Outlined.FileDownload"
+                     EndIcon="@Icons.Material.Outlined.ExpandMore"
+                     Label="@(_exportando ? "Exportando..." : "Exportar")"
+                     AriaLabel="Exportar fontes" Disabled="_exportando" Class="acao-secundaria">
+                <MudMenuItem OnClick="@(() => ExportarAsync(FormatoArquivoFontes.Json))">Exportar em JSON</MudMenuItem>
+                <MudMenuItem OnClick="@(() => ExportarAsync(FormatoArquivoFontes.Xml))">Exportar em XML</MudMenuItem>
+                <MudMenuItem OnClick="@(() => ExportarAsync(FormatoArquivoFontes.Csv))">Exportar em CSV</MudMenuItem>
             </MudMenu>
 
             <AuthorizeView Roles="Administrador,Operador" Context="newSourceAuthorization">
