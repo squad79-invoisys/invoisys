@@ -87,6 +87,7 @@ public sealed class CriarFonteUseCaseTests
         public Guid? UsuarioId { get; } = usuarioId;
         public string? Email => "teste@invoisys.local";
         public bool EstaAutenticado => true;
+        public Guid? EmpresaId => UsuarioId is null ? null : Empresa.PadraoId;
     }
 
     private sealed class FonteUrlValidatorStub(
@@ -169,7 +170,11 @@ public sealed class CriarFonteUseCaseTests
         }
 
         public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
-            Guid? objetoId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
+            Guid? objetoId, Guid empresaId, CancellationToken cancellationToken) =>
+            RegistrarAsync(tipo, atividade, objeto, objetoId, cancellationToken);
+
+        public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
+            Guid? objetoId, Guid empresaId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
         {
             Registros.Add((tipo, atividade, objeto));
             return Task.CompletedTask;

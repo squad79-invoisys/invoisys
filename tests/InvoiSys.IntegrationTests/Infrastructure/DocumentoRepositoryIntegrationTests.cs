@@ -23,6 +23,7 @@ public sealed class DocumentoRepositoryIntegrationTests(PostgresFixture fixture)
         var unitOfWork = new UnitOfWork(dbContext);
         var dataPublicacao = DateTimeOffset.UtcNow.AddDays(-1);
         var documento = new Documento(
+            Empresa.PadraoId,
             execucao.Id,
             "Título",
             UrlUnica(),
@@ -93,7 +94,7 @@ public sealed class DocumentoRepositoryIntegrationTests(PostgresFixture fixture)
         await using (var setup = fixture.CreateDbContext())
         {
             var (primeira, fonte) = await CriarExecucaoAsync(setup);
-            var segunda = ExecucaoColeta.IniciarManual(fonte.Id, Guid.NewGuid());
+            var segunda = ExecucaoColeta.IniciarManual(Empresa.PadraoId, fonte.Id, Guid.NewGuid());
             setup.ExecucoesColeta.Add(segunda);
             await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
             primeiraExecucaoId = primeira.Id;
@@ -191,7 +192,7 @@ public sealed class DocumentoRepositoryIntegrationTests(PostgresFixture fixture)
         var postgresException = exception.Which.InnerException
             .Should().BeOfType<PostgresException>().Subject;
         postgresException.SqlState.Should().Be(PostgresErrorCodes.UniqueViolation);
-        postgresException.ConstraintName.Should().Be("IX_documentos_UrlOriginal_Hash");
+        postgresException.ConstraintName.Should().Be("IX_documentos_EmpresaId_UrlOriginal_Hash");
     }
 
     [Fact]
@@ -214,26 +215,49 @@ public sealed class DocumentoRepositoryIntegrationTests(PostgresFixture fixture)
             var options = new DbContextOptionsBuilder<InvoiSys.Infrastructure.Data.ApplicationDbContext>()
                 .UseNpgsql(testConnectionString)
                 .Options;
-            await using var dbContext = new InvoiSys.Infrastructure.Data.ApplicationDbContext(options);
+            await using var dbContext = new InvoiSys.Infrastructure.Data.ApplicationDbContext(
+                options, InvoiSys.Infrastructure.Data.TenantSistema.Instancia);
             var migrator = dbContext.GetService<IMigrator>();
             await migrator.MigrateAsync(
                 "20261005160439_AdicionaContextoFonteEDocumento",
                 TestContext.Current.CancellationToken);
 
-            var (execucao, _) = await CriarExecucaoAsync(dbContext);
+            // O banco está no esquema antigo (antes de empresas): os dados entram
+            // por SQL para não depender do modelo atual do EF.
+            var ct = TestContext.Current.CancellationToken;
+            var fonteId = Guid.NewGuid();
+            var execucaoId = Guid.NewGuid();
+            var usuarioId = Guid.NewGuid();
             var url = UrlUnica();
             var hash = Hash('D');
-            dbContext.Documentos.AddRange(
-                CriarDocumento(execucao.Id, url, hash),
-                CriarDocumento(execucao.Id, url, hash));
-            await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
-            dbContext.ChangeTracker.Clear();
+            await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO fontes ("Id", "Nome", "Url", "Tipo", "Status", "PeriodicidadeMinutos",
+                    "CriadoEm", "CriadoPorUsuarioId", "Contexto")
+                VALUES ({fonteId}, 'Fonte', {url}, 'WebHtml', 'Ativa', 30,
+                    now(), {usuarioId}, 'Legislação')
+                """, ct);
+            await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO execucoes_coleta ("Id", "FonteId", "Inicio", "Status",
+                    "TipoExecucao", "QuantidadeDocumentos")
+                VALUES ({execucaoId}, {fonteId}, now(), 'Concluida', 'Automatica', 0)
+                """, ct);
+            for (var i = 0; i < 2; i++)
+            {
+                await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO documentos ("Id", "ExecucaoColetaId", "Titulo", "UrlOriginal",
+                        "Tipo", "Origem", "Contexto", "DataColeta", "Hash")
+                    VALUES ({Guid.NewGuid()}, {execucaoId}, 'Documento', {url},
+                        'WEB', 'Portal', 'Legislação', now(), {hash})
+                    """, ct);
+            }
 
-            var act = () => migrator.MigrateAsync(cancellationToken: TestContext.Current.CancellationToken);
+            var act = () => migrator.MigrateAsync(cancellationToken: ct);
 
             var exception = await act.Should().ThrowAsync<PostgresException>();
             exception.Which.MessageText.Should().Contain("existem documentos duplicados");
-            (await dbContext.Documentos.CountAsync(TestContext.Current.CancellationToken))
+            (await dbContext.Database
+                    .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM documentos")
+                    .SingleAsync(ct))
                 .Should().Be(2);
         }
         finally
@@ -278,13 +302,14 @@ public sealed class DocumentoRepositoryIntegrationTests(PostgresFixture fixture)
         DbContext dbContext)
     {
         var fonte = new Fonte(
+            Empresa.PadraoId,
             $"Fonte {Guid.NewGuid():N}",
             UrlUnica(),
             TipoFonte.WebHtml,
             30,
             Guid.NewGuid(),
             "Legislação");
-        var execucao = ExecucaoColeta.IniciarManual(fonte.Id, Guid.NewGuid());
+        var execucao = ExecucaoColeta.IniciarManual(Empresa.PadraoId, fonte.Id, Guid.NewGuid());
         dbContext.Add(fonte);
         dbContext.Add(execucao);
         await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -293,6 +318,7 @@ public sealed class DocumentoRepositoryIntegrationTests(PostgresFixture fixture)
 
     private static Documento CriarDocumento(Guid execucaoId, string url, string hash) =>
         new(
+            Empresa.PadraoId,
             execucaoId,
             "Documento",
             url,
@@ -310,6 +336,7 @@ public sealed class DocumentoRepositoryIntegrationTests(PostgresFixture fixture)
         string conteudo,
         string hash) =>
         new(
+            Empresa.PadraoId,
             execucaoId,
             titulo,
             UrlUnica(),

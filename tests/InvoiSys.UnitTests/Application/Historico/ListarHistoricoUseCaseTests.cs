@@ -13,6 +13,7 @@ public sealed class ListarHistoricoUseCaseTests
     public async Task ExecutarAsync_DeveRetornarEventosETotaisPorCategoria()
     {
         var registro = new RegistroAuditoria(
+            Empresa.PadraoId,
             TipoEventoAuditoria.Coleta, "Coleta manual concluída (3 documentos)", "Portal",
             Guid.NewGuid(), Guid.NewGuid(), "operador@invoisys.local", "127.0.0.1");
         var repository = new RepositoryStub([registro], 42, new Dictionary<TipoEventoAuditoria, int>

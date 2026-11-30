@@ -1,6 +1,9 @@
+using InvoiSys.Application.ApiKeys;
+using InvoiSys.Application.Common.Anexos;
 using InvoiSys.Application.Common.Authentication;
 using InvoiSys.Application.Common.Coletas;
 using InvoiSys.Domain.Repositories;
+using InvoiSys.Infrastructure.Anexos;
 using InvoiSys.Infrastructure.Data;
 using InvoiSys.Infrastructure.Identity;
 using InvoiSys.Infrastructure.Repositories;
@@ -8,6 +11,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace InvoiSys.Infrastructure;
 
@@ -47,11 +51,17 @@ public static class DependencyInjection
         services.Configure<JwtOptions>(
             configuration.GetSection(JwtOptions.SectionName));
 
+        services.Configure<AnexosOptions>(
+            configuration.GetSection(AnexosOptions.SectionName));
+        services.AddSingleton<IArmazenamentoAnexos, R2ArmazenamentoAnexos>();
+
+        services.AddScoped<IEmpresaRepository, EmpresaRepository>();
         services.AddScoped<IFonteRepository, FonteRepository>();
         services.AddScoped<IExecucaoColetaRepository, ExecucaoColetaRepository>();
         services.AddScoped<IDocumentoRepository, DocumentoRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
         services.AddScoped<IRegistroAuditoriaRepository, RegistroAuditoriaRepository>();
+        services.AddScoped<IAnexoArquivadoRepository, AnexoArquivadoRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IFonteColetaLock, PostgresFonteColetaLock>();
 
@@ -59,6 +69,8 @@ public static class DependencyInjection
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<IAuthenticationSessionValidator, AuthenticationSessionValidator>();
         services.AddScoped<IUserManagementService, UserManagementService>();
+        services.AddScoped<IApiKeyService, ApiKeyService>();
+        services.TryAddSingleton(TimeProvider.System);
 
         return services;
     }

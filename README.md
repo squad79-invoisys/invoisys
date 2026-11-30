@@ -12,7 +12,11 @@ Plataforma web para automatizar a descoberta, coleta e centralização de inform
 - primeiro conector RSS/Atom;
 - estrutura preparada para Web/HTML;
 - ASP.NET Core Identity + JWT + Refresh Token;
-- perfis Administrador, Operador e Consulta;
+- perfis Administrador, Operador e Consulta, mais AdministradorPlataforma para gerenciar empresas;
+- multiempresa: cada empresa só enxerga os próprios dados;
+- API pública REST (`/api/v1`) com chaves de API, escopos de leitura e escrita e limite de requisições;
+- documentação pública da API em `/swagger`;
+- servidor MCP (`/mcp`) para assistentes de IA, com a mesma chave de API;
 - auditoria de quem cadastrou/altera Fontes e solicitou coletas manuais;
 - Blazor WebAssembly + MudBlazor;
 - PostgreSQL + Entity Framework Core;
@@ -115,6 +119,7 @@ Antes do merge, atualize sua branch com `git merge develop`. O passo a passo com
 - [Documentação completa e didática](docs/documentacao-completa.md)
 - [Arquitetura](docs/arquitetura.md)
 - [Autenticação](docs/autenticacao.md)
+- [API pública e servidor MCP](docs/api-publica.md)
 - [Modelo de dados](docs/modelo-dados.md)
 - [Pacotes](docs/pacotes.md)
 - [Execução](docs/execucao.md)

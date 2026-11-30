@@ -21,6 +21,6 @@ public sealed class ApplicationDbContextFactory
             .UseNpgsql(connectionString)
             .Options;
 
-        return new ApplicationDbContext(options);
+        return new ApplicationDbContext(options, TenantSistema.Instancia);
     }
 }

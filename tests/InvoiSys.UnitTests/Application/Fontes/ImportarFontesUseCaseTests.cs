@@ -339,6 +339,7 @@ public sealed class ImportarFontesUseCaseTests
         public Guid? UsuarioId { get; } = usuarioId;
         public string? Email => "teste@invoisys.local";
         public bool EstaAutenticado => UsuarioId is not null;
+        public Guid? EmpresaId => UsuarioId is null ? null : Empresa.PadraoId;
     }
 
     private sealed class FonteUrlValidatorStub(
@@ -417,7 +418,11 @@ public sealed class ImportarFontesUseCaseTests
             Guid? objetoId, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
-            Guid? objetoId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken) =>
+            Guid? objetoId, Guid empresaId, CancellationToken cancellationToken) =>
+            RegistrarAsync(tipo, atividade, objeto, objetoId, cancellationToken);
+
+        public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
+            Guid? objetoId, Guid empresaId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken) =>
             Task.CompletedTask;
     }
 }

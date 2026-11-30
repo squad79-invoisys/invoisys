@@ -114,6 +114,7 @@ public sealed class ObterResumoDashboardUseCaseTests
 
     private static Documento CriarDocumento(string titulo) =>
         new(
+            Empresa.PadraoId,
             Guid.NewGuid(),
             titulo,
             "https://dfe-portal.svrs.rs.gov.br/aviso",

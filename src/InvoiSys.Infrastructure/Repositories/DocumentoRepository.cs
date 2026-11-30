@@ -15,12 +15,12 @@ public sealed class DocumentoRepository(
 
     private const string InsertSql = """
         INSERT INTO documentos (
-            "Id", "ExecucaoColetaId", "Titulo", "UrlOriginal", "Tipo", "Origem",
+            "Id", "EmpresaId", "ExecucaoColetaId", "Titulo", "UrlOriginal", "Tipo", "Origem",
             "Contexto", "DataPublicacao", "DataColeta", "ConteudoTextual", "Metadados", "Hash")
         VALUES (
-            $1, $2, $3, $4, $5, $6,
-            $7, $8, $9, $10, $11, $12)
-        ON CONFLICT ("UrlOriginal", "Hash") DO NOTHING;
+            $1, $2, $3, $4, $5, $6, $7,
+            $8, $9, $10, $11, $12, $13)
+        ON CONFLICT ("EmpresaId", "UrlOriginal", "Hash") DO NOTHING;
         """;
 
     public async Task<int> InserirNovosAsync(
@@ -35,27 +35,41 @@ public sealed class DocumentoRepository(
                 "A inserção de documentos exige uma transação em andamento.");
 
         var documentosUnicos = documentos
-            .DistinctBy(documento => (documento.UrlOriginal, documento.Hash))
+            .DistinctBy(documento => (documento.EmpresaId, documento.UrlOriginal, documento.Hash))
             .ToList();
+
+        var empresas = documentosUnicos
+            .Select(documento => documento.EmpresaId)
+            .Distinct()
+            .ToArray();
 
         var urls = documentosUnicos
             .Select(documento => documento.UrlOriginal)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
+        // A empresa entra explicitamente: no modo sistema (worker) o filtro
+        // global não restringe nada, e a deduplicação é por empresa.
         var paresExistentes = await dbContext.Documentos
             .AsNoTracking()
-            .Where(documento => urls.Contains(documento.UrlOriginal))
-            .Select(documento => new { documento.UrlOriginal, documento.Hash })
+            .Where(documento =>
+                empresas.Contains(documento.EmpresaId) &&
+                urls.Contains(documento.UrlOriginal))
+            .Select(documento => new
+            {
+                documento.EmpresaId,
+                documento.UrlOriginal,
+                documento.Hash
+            })
             .ToListAsync(cancellationToken);
 
         var chavesExistentes = paresExistentes
-            .Select(documento => (documento.UrlOriginal, documento.Hash))
+            .Select(documento => (documento.EmpresaId, documento.UrlOriginal, documento.Hash))
             .ToHashSet();
 
         var candidatos = documentosUnicos
             .Where(documento => !chavesExistentes.Contains(
-                (documento.UrlOriginal, documento.Hash)))
+                (documento.EmpresaId, documento.UrlOriginal, documento.Hash)))
             .ToList();
 
         if (candidatos.Count == 0)
@@ -149,6 +163,7 @@ public sealed class DocumentoRepository(
         var command = new NpgsqlBatchCommand(InsertSql);
 
         command.Parameters.Add(CriarParametro(NpgsqlDbType.Uuid, documento.Id));
+        command.Parameters.Add(CriarParametro(NpgsqlDbType.Uuid, documento.EmpresaId));
         command.Parameters.Add(CriarParametro(NpgsqlDbType.Uuid, documento.ExecucaoColetaId));
         command.Parameters.Add(CriarParametro(NpgsqlDbType.Varchar, documento.Titulo));
         command.Parameters.Add(CriarParametro(NpgsqlDbType.Varchar, documento.UrlOriginal));

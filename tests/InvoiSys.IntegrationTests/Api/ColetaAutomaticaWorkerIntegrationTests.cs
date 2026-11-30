@@ -1,7 +1,9 @@
 using Aspire.Hosting;
 using Aspire.Hosting.Testing;
 using FluentAssertions;
+using InvoiSys.Api.Security;
 using InvoiSys.Api.Workers;
+using InvoiSys.Application.Common.Abstractions;
 using InvoiSys.Application.Coletas.ExecutarColeta;
 using InvoiSys.Application.Common.Coletas;
 using InvoiSys.Application.Common.Collectors;
@@ -53,10 +55,10 @@ public sealed class ColetaAutomaticaWorkerIntegrationTests
         {
             try
             {
-                await using var db = new ApplicationDbContext(options);
+                await using var db = new ApplicationDbContext(options, TenantSistema.Instancia);
                 var migrations = await db.Database.GetAppliedMigrationsAsync(token);
-                migrationAplicada = migrations.Contains(
-                    "20261019195813_AdicionaFonteColetaLease");
+                migrationAplicada = migrations.Any(migration =>
+                    migration.EndsWith("_AdicionaEmpresasEApiKeys", StringComparison.Ordinal));
             }
             catch (Npgsql.NpgsqlException)
             {
@@ -67,13 +69,13 @@ public sealed class ColetaAutomaticaWorkerIntegrationTests
         }
         migrationAplicada.Should().BeTrue();
 
-        var ativa = new Fonte("RSS automática", feed.RssUrl(Guid.NewGuid().ToString("N")),
+        var ativa = new Fonte(Empresa.PadraoId, "RSS automática", feed.RssUrl(Guid.NewGuid().ToString("N")),
             TipoFonte.Rss, 1, Guid.NewGuid(), "Outro");
-        var inativa = new Fonte("RSS inativa", feed.RssUrl(Guid.NewGuid().ToString("N")),
+        var inativa = new Fonte(Empresa.PadraoId, "RSS inativa", feed.RssUrl(Guid.NewGuid().ToString("N")),
             TipoFonte.Rss, 1, Guid.NewGuid(), "Outro");
         inativa.Desativar(Guid.NewGuid());
 
-        await using (var db = new ApplicationDbContext(options))
+        await using (var db = new ApplicationDbContext(options, TenantSistema.Instancia))
         {
             db.Fontes.AddRange(ativa, inativa);
             await db.SaveChangesAsync(token);
@@ -87,7 +89,7 @@ public sealed class ColetaAutomaticaWorkerIntegrationTests
         while (DateTimeOffset.UtcNow < limite && encontrada is null)
         {
             await Task.Delay(250, token);
-            await using var db = new ApplicationDbContext(options);
+            await using var db = new ApplicationDbContext(options, TenantSistema.Instancia);
             encontrada = await db.ExecucoesColeta.AsNoTracking()
                 .FirstOrDefaultAsync(x => x.FonteId == ativa.Id &&
                     x.Status == StatusExecucaoColeta.Concluida, token);
@@ -96,7 +98,7 @@ public sealed class ColetaAutomaticaWorkerIntegrationTests
         encontrada.Should().NotBeNull();
         encontrada!.TipoExecucao.Should().Be(TipoExecucao.Automatica);
         encontrada.SolicitadaPorUsuarioId.Should().BeNull();
-        await using (var db = new ApplicationDbContext(options))
+        await using (var db = new ApplicationDbContext(options, TenantSistema.Instancia))
         {
             (await db.ExecucoesColeta.CountAsync(x => x.FonteId == inativa.Id, token))
                 .Should().Be(0);
@@ -115,9 +117,9 @@ public sealed class ColetaAutomaticaWorkerShutdownIntegrationTests(PostgresFixtu
     {
         var fontes = new[]
         {
-            new Fonte($"Fonte {Guid.NewGuid():N}", $"https://exemplo.com/{Guid.NewGuid():N}",
+            new Fonte(Empresa.PadraoId, $"Fonte {Guid.NewGuid():N}", $"https://exemplo.com/{Guid.NewGuid():N}",
                 TipoFonte.WebHtml, 1, Guid.NewGuid(), "Outro"),
-            new Fonte($"Fonte {Guid.NewGuid():N}", $"https://exemplo.com/{Guid.NewGuid():N}",
+            new Fonte(Empresa.PadraoId, $"Fonte {Guid.NewGuid():N}", $"https://exemplo.com/{Guid.NewGuid():N}",
                 TipoFonte.WebHtml, 1, Guid.NewGuid(), "Outro")
         };
         await using (var db = fixture.CreateDbContext())
@@ -134,6 +136,10 @@ public sealed class ColetaAutomaticaWorkerShutdownIntegrationTests(PostgresFixtu
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ColetaMetrics>();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<TenantContext>();
+        builder.Services.AddScoped<ITenantContext>(provider =>
+            provider.GetRequiredService<TenantContext>());
         builder.Services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(fixture.ConnectionString));
         builder.Services.AddScoped<IFonteRepository, FonteRepository>();

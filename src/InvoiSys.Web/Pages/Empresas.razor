@@ -1,0 +1,167 @@
+@page "/empresas"
+@attribute [Authorize]
+@using InvoiSys.Application.Empresas
+@using InvoiSys.Application.Empresas.AlterarStatusEmpresa
+@using InvoiSys.Web.Components.Empresas
+@inject IEmpresasClient EmpresasClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Empresas - InvoiSys</PageTitle>
+
+<AuthorizeView Roles="AdministradorPlataforma">
+    <Authorized>
+        <section class="empresas-page" aria-label="Empresas">
+            <header class="empresas-cabecalho">
+                <div>
+                    <MudText Typo="Typo.h4" Class="fw-bold">Empresas</MudText>
+                    <MudText Typo="Typo.body1" Class="page-subtitle">Gerencie as empresas atendidas pela plataforma.</MudText>
+                </div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                           OnClick="NovaEmpresaAsync">Nova empresa</MudButton>
+            </header>
+
+            @if (_erro is not null)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@_erro</MudAlert>
+            }
+
+            <MudTable Items="_empresas" Loading="_carregando" Elevation="0" Outlined="true" Class="rounded-lg" Hover="true">
+                <HeaderContent>
+                    <MudTh>Nome</MudTh>
+                    <MudTh>CNPJ</MudTh>
+                    <MudTh>Criada em</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh Style="text-align:right;">Ações</MudTh>
+                </HeaderContent>
+                <RowTemplate Context="empresa">
+                    <MudTd DataLabel="Nome">@empresa.Nome</MudTd>
+                    <MudTd DataLabel="CNPJ">@(string.IsNullOrWhiteSpace(empresa.Documento) ? "—" : empresa.Documento)</MudTd>
+                    <MudTd DataLabel="Criada em">@empresa.CriadoEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudTd>
+                    <MudTd DataLabel="Status">
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                 Color="@(empresa.Ativa ? Color.Success : Color.Default)">@(empresa.Ativa ? "Ativa" : "Inativa")</MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Ações" Style="text-align:right;">
+                        <MudTooltip Text="@(empresa.Ativa ? "Desativar empresa" : "Ativar empresa")">
+                            <MudIconButton Icon="@(empresa.Ativa ? Icons.Material.Filled.ToggleOn : Icons.Material.Filled.ToggleOff)"
+                                           Color="@(empresa.Ativa ? Color.Success : Color.Default)"
+                                           Disabled="_alterando"
+                                           aria-label="@($"{(empresa.Ativa ? "Desativar" : "Ativar")} a empresa {empresa.Nome}")"
+                                           OnClick="@(() => AlterarStatusAsync(empresa))" />
+                        </MudTooltip>
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2" Class="pa-4">Nenhuma empresa cadastrada.</MudText>
+                </NoRecordsContent>
+            </MudTable>
+        </section>
+    </Authorized>
+    <NotAuthorized>
+        <MudPaper Elevation="0" Class="pa-8 mt-6 text-center border-solid border rounded-lg">
+            <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Large" Color="Color.Error" Class="mb-2" />
+            <MudText Typo="Typo.h5" Class="fw-bold mb-1">Acesso negado</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                Somente o administrador da plataforma pode gerenciar empresas.
+            </MudText>
+        </MudPaper>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private IReadOnlyList<EmpresaResponse> _empresas = [];
+    private bool _carregando = true;
+    private bool _alterando;
+    private string? _erro;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        _carregando = true;
+        _erro = null;
+
+        try
+        {
+            var resposta = await EmpresasClient.ListarAsync();
+            _empresas = resposta.Dados ?? [];
+        }
+        catch (Refit.ApiException exception)
+        {
+            Console.Error.WriteLine(exception);
+            _erro = MensagensApi.Extrair(exception) ?? "Não foi possível carregar as empresas.";
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            _erro = "Não foi possível acessar a API. Tente novamente.";
+        }
+        finally
+        {
+            _carregando = false;
+        }
+    }
+
+    private async Task NovaEmpresaAsync()
+    {
+        var options = new DialogOptions { CloseButton = true, CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<NovaEmpresaDialog>("Nova empresa", options);
+        var resultado = await dialog.Result;
+
+        if (resultado is { Canceled: false })
+        {
+            Snackbar.Add("Empresa criada com sucesso.", Severity.Success);
+            await CarregarAsync();
+        }
+    }
+
+    private async Task AlterarStatusAsync(EmpresaResponse empresa)
+    {
+        var ativar = !empresa.Ativa;
+        var acao = ativar ? "ativar" : "desativar";
+
+        var mensagem = ativar
+            ? $"Ativar a empresa \"{empresa.Nome}\"?"
+            : $"Desativar a empresa \"{empresa.Nome}\"? Os usuários e as chaves de API dela deixarão de ter acesso.";
+
+        var confirmado = await DialogService.ShowMessageBoxAsync(
+            ativar ? "Ativar empresa" : "Desativar empresa",
+            mensagem,
+            yesText: ativar ? "Ativar" : "Desativar",
+            cancelText: "Cancelar");
+
+        if (confirmado != true)
+            return;
+
+        _alterando = true;
+
+        try
+        {
+            var resposta = await EmpresasClient.AlterarStatusAsync(empresa.Id, new AlterarStatusEmpresaRequest(ativar));
+
+            if (!resposta.Sucesso)
+            {
+                Snackbar.Add(resposta.Mensagem, Severity.Error);
+                return;
+            }
+
+            Snackbar.Add(ativar ? "Empresa ativada." : "Empresa desativada.", Severity.Success);
+            await CarregarAsync();
+        }
+        catch (Refit.ApiException exception)
+        {
+            Console.Error.WriteLine(exception);
+            Snackbar.Add(MensagensApi.Extrair(exception) ?? $"Não foi possível {acao} a empresa.", Severity.Error);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            Snackbar.Add("Não foi possível acessar a API. Tente novamente.", Severity.Error);
+        }
+        finally
+        {
+            _alterando = false;
+        }
+    }
+}

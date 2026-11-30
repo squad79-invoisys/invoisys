@@ -10,6 +10,9 @@ namespace InvoiSys.Infrastructure.Identity;
 internal sealed class JwtTokenService(
     IOptions<JwtOptions> options) : IJwtTokenService
 {
+    /// <summary>Mesmo valor de <c>InvoiSysClaims.EmpresaId</c> na Api.</summary>
+    internal const string ClaimEmpresaId = "empresa_id";
+
     private readonly JwtOptions _options = options.Value;
 
     public (string Token, DateTimeOffset ExpiraEm) CriarAccessToken(
@@ -27,7 +30,8 @@ internal sealed class JwtTokenService(
             new(JwtRegisteredClaimNames.Email, usuario.Email ?? string.Empty),
             new(ClaimTypes.Email, usuario.Email ?? string.Empty),
             new(ClaimTypes.Name, usuario.Nome),
-            new("sid", sessaoId.ToString())
+            new("sid", sessaoId.ToString()),
+            new(ClaimEmpresaId, usuario.EmpresaId.ToString())
         };
 
         claims.AddRange(perfis.Select(perfil =>

@@ -1,0 +1,97 @@
+@using InvoiSys.Application.Empresas.CriarEmpresa
+@inject IEmpresasClient EmpresasClient
+
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form">
+            <div class="form-fields">
+                <MudTextField T="string" @bind-Value="_nome" Label="Nome da empresa" Variant="Variant.Outlined" Required="true"
+                              RequiredError="Informe o nome da empresa." MaxLength="200" Immediate="true" Disabled="_salvando" />
+                <MudTextField T="string" @bind-Value="_documento" Label="CNPJ (opcional)" Variant="Variant.Outlined"
+                              MaxLength="18" Disabled="_salvando" />
+                <MudText Typo="Typo.subtitle2">Primeiro administrador</MudText>
+                <MudTextField T="string" @bind-Value="_administradorNome" Label="Nome" Variant="Variant.Outlined" Required="true"
+                              RequiredError="Informe o nome do administrador." MaxLength="150" Disabled="_salvando" />
+                <MudTextField T="string" @bind-Value="_administradorEmail" Label="E-mail" Variant="Variant.Outlined" Required="true"
+                              RequiredError="Informe o e-mail do administrador." InputType="InputType.Email" Disabled="_salvando" />
+                <MudTextField T="string" @bind-Value="_administradorSenha" Label="Senha" Variant="Variant.Outlined" Required="true"
+                              RequiredError="Informe a senha do administrador." InputType="InputType.Password" Disabled="_salvando"
+                              HelperText="Pelo menos 10 caracteres, com maiúscula, minúscula, número e caractere especial."
+                              autocomplete="new-password" />
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_erro))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mt-4">@_erro</MudAlert>
+            }
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="Cancelar" Disabled="_salvando">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SalvarAsync" Disabled="_salvando">
+            @(_salvando ? "Criando..." : "Criar empresa")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudForm? _form;
+    private string _nome = string.Empty;
+    private string? _documento;
+    private string _administradorNome = string.Empty;
+    private string _administradorEmail = string.Empty;
+    private string _administradorSenha = string.Empty;
+    private string? _erro;
+    private bool _salvando;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private async Task SalvarAsync()
+    {
+        if (_form is null)
+            return;
+
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid)
+            return;
+
+        _salvando = true;
+        _erro = null;
+
+        try
+        {
+            var documento = string.IsNullOrWhiteSpace(_documento) ? null : _documento.Trim();
+
+            var resposta = await EmpresasClient.CriarAsync(new CriarEmpresaRequest(
+                _nome.Trim(),
+                documento,
+                _administradorNome.Trim(),
+                _administradorEmail.Trim(),
+                _administradorSenha));
+
+            if (!resposta.Sucesso)
+            {
+                _erro = resposta.Mensagem;
+                return;
+            }
+
+            MudDialog.Close(DialogResult.Ok(resposta.Dados));
+        }
+        catch (Refit.ApiException exception)
+        {
+            Console.Error.WriteLine(exception);
+            _erro = MensagensApi.Extrair(exception) ?? "Não foi possível criar a empresa. Verifique os dados e tente novamente.";
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            _erro = "Não foi possível acessar a API. Tente novamente.";
+        }
+        finally
+        {
+            _salvando = false;
+        }
+    }
+
+    private void Cancelar() => MudDialog.Cancel();
+}

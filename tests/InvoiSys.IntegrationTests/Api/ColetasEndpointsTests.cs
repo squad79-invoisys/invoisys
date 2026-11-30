@@ -37,7 +37,7 @@ public sealed class ColetasEndpointsTests(ApiFixture api)
         await using (var dbContext = api.CreateDbContext())
         {
             dbContext.ExecucoesColeta.Add(
-                ExecucaoColeta.IniciarManual(emAndamentoFonte.Id, api.AdminId));
+                ExecucaoColeta.IniciarManual(Empresa.PadraoId, emAndamentoFonte.Id, api.AdminId));
             await dbContext.SaveChangesAsync(Ct);
         }
 

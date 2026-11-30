@@ -73,6 +73,18 @@ builder.Services
     .AddHttpMessageHandler<AuthorizedHttpMessageHandler>();
 
 builder.Services
+    .AddRefitClient<IApiKeysClient>()
+    .ConfigureHttpClient(client =>
+        client.BaseAddress = apiBaseUrl)
+    .AddHttpMessageHandler<AuthorizedHttpMessageHandler>();
+
+builder.Services
+    .AddRefitClient<IEmpresasClient>()
+    .ConfigureHttpClient(client =>
+        client.BaseAddress = apiBaseUrl)
+    .AddHttpMessageHandler<AuthorizedHttpMessageHandler>();
+
+builder.Services
     .AddRefitClient<IDashboardClient>()
     .ConfigureHttpClient(client =>
         client.BaseAddress = apiBaseUrl)

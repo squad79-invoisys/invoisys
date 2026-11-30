@@ -4,4 +4,5 @@ public sealed record AuthenticatedUser(
     Guid Id,
     string Nome,
     string Email,
-    IReadOnlyList<string> Perfis);
+    IReadOnlyList<string> Perfis,
+    Guid EmpresaId);

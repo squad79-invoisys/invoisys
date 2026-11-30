@@ -17,7 +17,7 @@ public sealed class ExecutarColetaManualContextoTests
     [Fact]
     public async Task ExecutarAsync_DeveCopiarContextoDaFonteSemAlterarDocumentoAnterior()
     {
-        var fonte = new Fonte("Portal", "https://exemplo.com/feed", TipoFonte.Rss, 30, Guid.NewGuid(), "Legislação");
+        var fonte = new Fonte(Empresa.PadraoId, "Portal", "https://exemplo.com/feed", TipoFonte.Rss, 30, Guid.NewGuid(), "Legislação");
         var documentos = new DocumentosStub();
         var useCase = new ExecutarColetaManualUseCase(new UsuarioStub(),
             new ColetaExecutor(new FonteStub(fonte), new ExecucoesStub(), documentos,
@@ -42,6 +42,7 @@ public sealed class ExecutarColetaManualContextoTests
         public Guid? UsuarioId { get; } = Guid.NewGuid();
         public string? Email => null;
         public bool EstaAutenticado => true;
+        public Guid? EmpresaId => UsuarioId is null ? null : Empresa.PadraoId;
     }
 
     private sealed class FonteStub(Fonte fonte) : IFonteRepository
@@ -146,7 +147,11 @@ public sealed class ExecutarColetaManualContextoTests
         }
 
         public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
-            Guid? objetoId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
+            Guid? objetoId, Guid empresaId, CancellationToken cancellationToken) =>
+            RegistrarAsync(tipo, atividade, objeto, objetoId, cancellationToken);
+
+        public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
+            Guid? objetoId, Guid empresaId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
         {
             Registros.Add((tipo, atividade, objeto));
             return Task.CompletedTask;

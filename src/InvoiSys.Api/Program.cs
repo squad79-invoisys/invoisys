@@ -1,5 +1,7 @@
 using InvoiSys.Api.Configurations;
+using InvoiSys.Api.Mcp;
 using InvoiSys.Api.Middleware;
+using InvoiSys.Api.Security;
 using InvoiSys.Api.Workers;
 using InvoiSys.Infrastructure.Data;
 using InvoiSys.Infrastructure.Identity;
@@ -14,7 +16,9 @@ builder.AddDbContextHealthCheck<ApplicationDbContext>();
 builder.Services.AddApiConfiguration(builder.Configuration);
 builder.Services.AddAuthenticationConfiguration(builder.Configuration);
 builder.Services.AddCorsConfiguration(builder.Configuration);
-builder.Services.AddSwaggerConfiguration();
+builder.Services.AddSwaggerConfiguration(builder.Environment);
+builder.Services.AddApiPublica(builder.Configuration);
+builder.Services.AddMcpConfiguration(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<ColetaAutomaticaOptions>()
     .Bind(builder.Configuration.GetSection(ColetaAutomaticaOptions.SectionName))
@@ -49,11 +53,7 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseMiddleware<TraceIdMiddleware>();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+app.UseSwaggerConfiguration();
 
 // Em desenvolvimento sempre migra. Em produção só quando pedido pela
 // configuração, para que subir a API não altere o banco sem querer.
@@ -61,6 +61,8 @@ if (app.Environment.IsDevelopment() ||
     app.Configuration.GetValue("Database:MigrateOnStartup", false))
 {
     using var scope = app.Services.CreateScope();
+    // Inicialização não tem usuário: o seeder precisa ver todas as empresas.
+    scope.ServiceProvider.GetRequiredService<TenantContext>().EntrarModoSistema();
     var dbContext = scope.ServiceProvider
         .GetRequiredService<ApplicationDbContext>();
 
@@ -72,10 +74,13 @@ if (app.Environment.IsDevelopment() ||
 
 app.UseHttpsRedirection();
 app.UseCors(CorsConfiguration.PolicyName);
+app.UseApiPublicaPreAutenticacao();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseApiPublica();
 
 app.MapControllers();
+app.MapMcpConfiguration();
 app.MapDefaultEndpoints();
 
 await app.RunAsync();

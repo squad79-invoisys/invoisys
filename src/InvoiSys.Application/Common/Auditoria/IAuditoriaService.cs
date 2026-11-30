@@ -8,7 +8,7 @@ namespace InvoiSys.Application.Common.Auditoria;
 /// </summary>
 public interface IAuditoriaService
 {
-    /// <summary>Registra o evento em nome do usuário autenticado.</summary>
+    /// <summary>Registra o evento em nome do usuário autenticado, na empresa dele.</summary>
     Task RegistrarAsync(
         TipoEventoAuditoria tipo,
         string atividade,
@@ -16,12 +16,25 @@ public interface IAuditoriaService
         Guid? objetoId,
         CancellationToken cancellationToken);
 
-    /// <summary>Registra o evento informando o responsável explicitamente (ex.: login).</summary>
+    /// <summary>
+    /// Registra o evento numa empresa informada explicitamente (ex.: a empresa da
+    /// fonte numa coleta). O responsável é o usuário autenticado ou o sistema.
+    /// </summary>
     Task RegistrarAsync(
         TipoEventoAuditoria tipo,
         string atividade,
         string objeto,
         Guid? objetoId,
+        Guid empresaId,
+        CancellationToken cancellationToken);
+
+    /// <summary>Registra o evento informando empresa e responsável explicitamente (ex.: login).</summary>
+    Task RegistrarAsync(
+        TipoEventoAuditoria tipo,
+        string atividade,
+        string objeto,
+        Guid? objetoId,
+        Guid empresaId,
         Guid? usuarioId,
         string responsavel,
         CancellationToken cancellationToken);

@@ -11,7 +11,7 @@ public sealed class ConsultarDocumentoUseCaseTests
     [Fact]
     public async Task Execute_DeveRetornarDocumento_QuandoExiste()
     {
-        var documento = new Documento(Guid.NewGuid(), "Nota técnica", "https://exemplo.com/nota", "RSS",
+        var documento = new Documento(Empresa.PadraoId, Guid.NewGuid(), "Nota técnica", "https://exemplo.com/nota", "RSS",
             "Portal Fiscal", "MOC", new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero), "Conteúdo", null, "hash");
         var useCase = new ConsultarDocumentoUseCase(new DocumentosStub(documento));
 

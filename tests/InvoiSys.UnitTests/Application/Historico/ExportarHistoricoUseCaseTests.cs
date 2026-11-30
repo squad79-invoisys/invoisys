@@ -13,6 +13,7 @@ public sealed class ExportarHistoricoUseCaseTests
     public async Task ExecutarAsync_DeveGerarCsvComCabecalhoEEventosDoFiltro()
     {
         var registro = new RegistroAuditoria(
+            Empresa.PadraoId,
             TipoEventoAuditoria.Autenticacao, "Login realizado", "admin@invoisys.local",
             null, Guid.NewGuid(), "admin@invoisys.local", "192.168.0.10");
         var repository = new RepositoryStub([registro]);
@@ -36,6 +37,7 @@ public sealed class ExportarHistoricoUseCaseTests
     public async Task ExecutarAsync_DeveEscaparSeparadorEFormulas()
     {
         var registro = new RegistroAuditoria(
+            Empresa.PadraoId,
             TipoEventoAuditoria.Fonte, "Fonte cadastrada", "=HYPERLINK(\"x\";\"y\")",
             null, null, "a;b@invoisys.local", null);
         var useCase = new ExportarHistoricoUseCase(

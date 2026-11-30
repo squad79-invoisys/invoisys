@@ -1,0 +1,2 @@
+.empresas-page { display:flex; flex-direction:column; gap:22px; }
+.empresas-cabecalho { align-items:flex-start; display:flex; gap:16px; justify-content:space-between; }

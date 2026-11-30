@@ -2,4 +2,5 @@ namespace InvoiSys.Application.Common.Authentication;
 
 public sealed record SessaoEncerrada(
     Guid UsuarioId,
-    string Email);
+    string Email,
+    Guid EmpresaId);

@@ -2,6 +2,31 @@
 	email {$ACME_EMAIL}
 }
 
+# API pública, documentação (Swagger) e servidor MCP, em um domínio próprio.
+# Só o que é público passa; qualquer outra rota responde 404.
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	@publico path /api/v1/* /swagger /swagger/* /mcp /mcp/* /health
+	handle @publico {
+		reverse_proxy api:8080 {
+			# MCP usa respostas em stream (SSE): não segurar o buffer.
+			flush_interval -1
+		}
+	}
+
+	handle {
+		respond "Não encontrado" 404
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
 {$APP_DOMAIN} {
 	encode zstd gzip
 

@@ -9,6 +9,7 @@ public sealed class Documento
     }
 
     public Documento(
+        Guid empresaId,
         Guid execucaoColetaId,
         string titulo,
         string urlOriginal,
@@ -20,6 +21,9 @@ public sealed class Documento
         string? metadados,
         string hash)
     {
+        if (empresaId == Guid.Empty)
+            throw new DomainException("A empresa do documento é obrigatória.");
+
         if (execucaoColetaId == Guid.Empty)
             throw new DomainException("A execução da coleta é obrigatória.");
 
@@ -39,6 +43,7 @@ public sealed class Documento
             throw new DomainException("O contexto do documento deve ter no máximo 100 caracteres.");
 
         Id = Guid.NewGuid();
+        EmpresaId = empresaId;
         ExecucaoColetaId = execucaoColetaId;
         Titulo = titulo.Trim();
         UrlOriginal = urlOriginal.Trim();
@@ -53,6 +58,7 @@ public sealed class Documento
     }
 
     public Guid Id { get; private set; }
+    public Guid EmpresaId { get; private set; }
     public Guid ExecucaoColetaId { get; private set; }
     public string Titulo { get; private set; } = string.Empty;
     public string UrlOriginal { get; private set; } = string.Empty;

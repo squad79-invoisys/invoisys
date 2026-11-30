@@ -3,6 +3,7 @@
 @using System.Net
 @using System.Security.Claims
 @using InvoiSys.Application.Usuarios.AlterarPropriaSenha
+@using InvoiSys.Web.Components.ApiKeys
 @inject IContaClient ContaClient
 @inject ISnackbar Snackbar
 
@@ -52,6 +53,11 @@
             <MudTabPanel Text="Usuários" Icon="@Icons.Material.Outlined.Group">
                 <div class="configuracoes-panel">
                     <Usuarios />
+                </div>
+            </MudTabPanel>
+            <MudTabPanel Text="Chaves de API" Icon="@Icons.Material.Outlined.VpnKey">
+                <div class="configuracoes-panel">
+                    <ChavesApi />
                 </div>
             </MudTabPanel>
         }

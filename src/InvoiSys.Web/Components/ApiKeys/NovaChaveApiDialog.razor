@@ -1,0 +1,137 @@
+@using InvoiSys.Application.ApiKeys
+@inject IApiKeysClient ApiKeysClient
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudDialog>
+    <DialogContent>
+        @if (_criada is null)
+        {
+            <MudForm @ref="_form">
+                <div class="form-fields">
+                    <MudTextField T="string" @bind-Value="_nome" Label="Nome" Variant="Variant.Outlined" Required="true"
+                                  RequiredError="Informe um nome para a chave." MaxLength="100" Immediate="true"
+                                  Disabled="_salvando" HelperText="Identifique a integração, por exemplo: ERP Financeiro" />
+                    <MudCheckBox T="bool" @bind-Value="_permitirEscrita" Disabled="_salvando"
+                                 Label="Permitir escrita (cadastrar fontes e disparar coletas)" />
+                    <MudDatePicker @bind-Date="_expiraEm" Label="Expira em (opcional)" Variant="Variant.Outlined"
+                                   MinDate="DateTime.Today.AddDays(1)" Clearable="true" Disabled="_salvando"
+                                   HelperText="Sem data, a chave vale até ser revogada." />
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_erro))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mt-4">@_erro</MudAlert>
+                }
+            </MudForm>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-4">
+                Copie a chave agora. Por segurança, ela não será exibida novamente.
+            </MudAlert>
+            <MudTextField T="string" Value="_criada.Chave" ReadOnly="true" Variant="Variant.Outlined" Label="Chave de API"
+                          Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Outlined.ContentCopy"
+                          OnAdornmentClick="CopiarAsync" AdornmentAriaLabel="Copiar chave" />
+            <MudText Typo="Typo.caption" Class="mt-2">
+                Envie no cabeçalho <code>X-Api-Key</code> ou em <code>Authorization: Bearer</code>.
+            </MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_criada is null)
+        {
+            <MudButton Variant="Variant.Text" OnClick="Cancelar" Disabled="_salvando">Cancelar</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CriarAsync" Disabled="_salvando">
+                @(_salvando ? "Criando..." : "Criar chave")
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ContentCopy" OnClick="CopiarAsync">Copiar</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Concluir">Concluir</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudForm? _form;
+    private string _nome = string.Empty;
+    private bool _permitirEscrita;
+    private DateTime? _expiraEm;
+    private string? _erro;
+    private bool _salvando;
+    private ApiKeyCriadaResponse? _criada;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private async Task CriarAsync()
+    {
+        if (_form is null)
+            return;
+
+        await _form.ValidateAsync();
+
+        if (!_form.IsValid || string.IsNullOrWhiteSpace(_nome))
+            return;
+
+        _salvando = true;
+        _erro = null;
+
+        try
+        {
+            IReadOnlyList<string> escopos = _permitirEscrita
+                ? [EscoposApiKey.Leitura, EscoposApiKey.Escrita]
+                : [EscoposApiKey.Leitura];
+
+            // A chave vale até o fim do dia escolhido, no horário local.
+            DateTimeOffset? expiraEm = _expiraEm is null
+                ? null
+                : new DateTimeOffset(DateTime.SpecifyKind(_expiraEm.Value.Date.AddDays(1).AddSeconds(-1), DateTimeKind.Local));
+
+            var resposta = await ApiKeysClient.CriarAsync(new CriarApiKeyRequest(_nome.Trim(), escopos, expiraEm));
+
+            if (!resposta.Sucesso || resposta.Dados is null)
+            {
+                _erro = resposta.Mensagem;
+                return;
+            }
+
+            _criada = resposta.Dados;
+        }
+        catch (Refit.ApiException exception)
+        {
+            Console.Error.WriteLine(exception);
+            _erro = MensagensApi.Extrair(exception) ?? "Não foi possível criar a chave. Verifique os dados e tente novamente.";
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            _erro = "Não foi possível acessar a API. Tente novamente.";
+        }
+        finally
+        {
+            _salvando = false;
+        }
+    }
+
+    private async Task CopiarAsync()
+    {
+        if (_criada is null)
+            return;
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", _criada.Chave);
+            Snackbar.Add("Chave copiada.", Severity.Success);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            Snackbar.Add("Não foi possível copiar. Selecione a chave e copie manualmente.", Severity.Warning);
+        }
+    }
+
+    private void Concluir() => MudDialog.Close(DialogResult.Ok(true));
+
+    private void Cancelar() => MudDialog.Cancel();
+}

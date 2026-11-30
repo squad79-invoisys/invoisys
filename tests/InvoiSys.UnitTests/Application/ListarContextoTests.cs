@@ -61,7 +61,7 @@ public sealed class ListarContextoTests
             Contexto = contexto;
             Pagina = pagina;
             return Task.FromResult<(IReadOnlyList<Fonte>, int)>((
-                [new Fonte("Portal", "https://exemplo.com", TipoFonte.Rss, 30, Guid.NewGuid(), "Legislação")], 3));
+                [new Fonte(Empresa.PadraoId, "Portal", "https://exemplo.com", TipoFonte.Rss, 30, Guid.NewGuid(), "Legislação")], 3));
         }
     }
 
@@ -79,7 +79,7 @@ public sealed class ListarContextoTests
             Contexto = contexto;
             Pagina = pagina;
             return Task.FromResult<(IReadOnlyList<Documento>, int)>((
-                [new Documento(Guid.NewGuid(), "Manual", "https://exemplo.com/manual", "PDF", "Portal", "MOC", null, null, null, "hash")], 4));
+                [new Documento(Empresa.PadraoId, Guid.NewGuid(), "Manual", "https://exemplo.com/manual", "PDF", "Portal", "MOC", null, null, null, "hash")], 4));
         }
     }
 }

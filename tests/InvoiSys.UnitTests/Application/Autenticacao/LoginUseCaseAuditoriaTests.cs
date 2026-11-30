@@ -1,4 +1,5 @@
 using FluentAssertions;
+using InvoiSys.Domain.Entities;
 using InvoiSys.Application.Autenticacao.Login;
 using InvoiSys.Application.Common.Auditoria;
 using InvoiSys.Application.Common.Authentication;
@@ -13,7 +14,7 @@ public sealed class LoginUseCaseAuditoriaTests
     [Fact]
     public async Task ExecutarAsync_DeveRegistrarLogin_QuandoCredenciaisValidas()
     {
-        var usuario = new AuthenticatedUser(Guid.NewGuid(), "Admin", "admin@invoisys.local", ["Administrador"]);
+        var usuario = new AuthenticatedUser(Guid.NewGuid(), "Admin", "admin@invoisys.local", ["Administrador"], Empresa.PadraoId);
         var auditoria = new AuditoriaServiceStub();
         var unitOfWork = new UnitOfWorkStub();
         var useCase = new LoginUseCase(
@@ -43,11 +44,34 @@ public sealed class LoginUseCaseAuditoriaTests
         await act.Should().ThrowAsync<UnauthorizedException>();
         var registro = auditoria.Registros.Should().ContainSingle().Subject;
         registro.Should().Be((TipoEventoAuditoria.Autenticacao, "Tentativa de login recusada", (Guid?)null, "intruso@invoisys.local"));
+        auditoria.Empresas.Should().Equal(Empresa.PadraoId);
         unitOfWork.Commits.Should().Be(1);
     }
 
-    private sealed class AuthenticationServiceStub(AuthenticatedUser? usuario) : IAuthenticationService
+    [Fact]
+    public async Task ExecutarAsync_DeveRegistrarTentativaRecusadaNaEmpresaDoUsuario_QuandoEmailExiste()
     {
+        var empresaDoUsuario = Guid.NewGuid();
+        var auditoria = new AuditoriaServiceStub();
+        var useCase = new LoginUseCase(
+            new LoginValidator(),
+            new AuthenticationServiceStub(null, empresaDoUsuario),
+            auditoria,
+            new UnitOfWorkStub());
+
+        var act = () => useCase.ExecutarAsync(
+            new LoginRequest("ana@contoso.test", "Senha@12345"),
+            TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<UnauthorizedException>();
+        auditoria.Empresas.Should().Equal(empresaDoUsuario);
+    }
+
+    private sealed class AuthenticationServiceStub(AuthenticatedUser? usuario, Guid? empresaDoEmail = null) : IAuthenticationService
+    {
+        public Task<Guid?> ObterEmpresaIdPorEmailAsync(string email, CancellationToken token) =>
+            Task.FromResult(empresaDoEmail);
+
         public Task<AuthenticationResult> LoginAsync(string email, string senha, CancellationToken token) =>
             usuario is null
                 ? throw new UnauthorizedException("E-mail ou senha inválidos.")
@@ -64,14 +88,20 @@ public sealed class LoginUseCaseAuditoriaTests
     private sealed class AuditoriaServiceStub : IAuditoriaService
     {
         public List<(TipoEventoAuditoria Tipo, string Atividade, Guid? UsuarioId, string Responsavel)> Registros { get; } = [];
+        public List<Guid> Empresas { get; } = [];
 
         public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
             Guid? objetoId, CancellationToken cancellationToken) =>
             throw new NotSupportedException("O login deve informar o responsável explicitamente.");
 
         public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
-            Guid? objetoId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
+            Guid? objetoId, Guid empresaId, CancellationToken cancellationToken) =>
+            RegistrarAsync(tipo, atividade, objeto, objetoId, cancellationToken);
+
+        public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
+            Guid? objetoId, Guid empresaId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
         {
+            Empresas.Add(empresaId);
             Registros.Add((tipo, atividade, usuarioId, responsavel));
             return Task.CompletedTask;
         }

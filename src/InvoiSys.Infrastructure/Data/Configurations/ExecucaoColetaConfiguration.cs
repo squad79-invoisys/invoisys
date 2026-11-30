@@ -31,6 +31,12 @@ public sealed class ExecucaoColetaConfiguration
             .HasForeignKey(x => x.FonteId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<Empresa>()
+            .WithMany()
+            .HasForeignKey(x => x.EmpresaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => x.EmpresaId);
         builder.HasIndex(x => x.FonteId);
         builder.HasIndex(x => x.Inicio);
     }

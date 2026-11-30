@@ -114,6 +114,7 @@ public sealed class ExecutarColetaManualUseCaseTests
     private sealed class Fixture(IReadOnlyList<CollectedDocument> coletados)
     {
         public Fonte Fonte { get; } = new(
+            Empresa.PadraoId,
             "Portal",
             "https://exemplo.com",
             TipoFonte.WebHtml,
@@ -146,6 +147,7 @@ public sealed class ExecutarColetaManualUseCaseTests
         public Guid? UsuarioId { get; } = Guid.NewGuid();
         public string? Email => null;
         public bool EstaAutenticado => true;
+        public Guid? EmpresaId => UsuarioId is null ? null : Empresa.PadraoId;
     }
 
     private sealed class FonteStub(Fonte fonte) : IFonteRepository
@@ -299,7 +301,11 @@ public sealed class ExecutarColetaManualUseCaseTests
         }
 
         public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
-            Guid? objetoId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
+            Guid? objetoId, Guid empresaId, CancellationToken cancellationToken) =>
+            RegistrarAsync(tipo, atividade, objeto, objetoId, cancellationToken);
+
+        public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
+            Guid? objetoId, Guid empresaId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
         {
             Atividades.Add(atividade);
             return Task.CompletedTask;

@@ -47,9 +47,16 @@ public sealed class DocumentoConfiguration : IEntityTypeConfiguration<Documento>
             .HasForeignKey(x => x.ExecucaoColetaId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne<Empresa>()
+            .WithMany()
+            .HasForeignKey(x => x.EmpresaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(x => x.ExecucaoColetaId);
         builder.HasIndex(x => x.Hash);
-        builder.HasIndex(x => new { x.UrlOriginal, x.Hash })
+        // O mesmo documento pode existir em empresas diferentes; o
+        // DocumentoRepository usa este índice no ON CONFLICT.
+        builder.HasIndex(x => new { x.EmpresaId, x.UrlOriginal, x.Hash })
             .IsUnique();
         builder.HasIndex(x => x.Contexto);
     }

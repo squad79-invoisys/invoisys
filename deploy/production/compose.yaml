@@ -35,11 +35,18 @@ services:
       ConnectionStrings__invoisys: Host=postgres;Port=5432;Database=${POSTGRES_DB:-invoisys};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
       Cors__AllowedOrigins__0: https://${APP_DOMAIN:?defina APP_DOMAIN no .env}
       Jwt__Key: ${JWT_KEY:?defina JWT_KEY no .env}
+      # Swagger da API pública em /swagger (só o documento publica-v1).
+      ApiPublica__DocumentacaoHabilitada: "${API_DOCUMENTACAO:-true}"
       BootstrapAdmin__Nome: ${BOOTSTRAP_ADMIN_NAME:-Administrador}
       BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:?defina BOOTSTRAP_ADMIN_EMAIL no .env}
       BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:?defina BOOTSTRAP_ADMIN_PASSWORD no .env}
       Database__MigrateOnStartup: "true"
       ColetaAutomatica__Enabled: "${COLETA_AUTOMATICA:-true}"
+      # O AccountId não fica no appsettings para não ir ao repositório.
+      # O Bucket, que não identifica a conta, continua lá.
+      Anexos__AccountId: ${R2_ACCOUNT_ID:-}
+      Anexos__AccessKeyId: ${R2_ACCESS_KEY_ID:-}
+      Anexos__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -65,6 +72,7 @@ services:
       - "443:443"
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN:?defina API_DOMAIN no .env}
       ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
