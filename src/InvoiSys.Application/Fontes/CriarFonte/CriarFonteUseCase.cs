@@ -23,7 +23,8 @@ public sealed class CriarFonteUseCase(
     {
         await validator.ValidateAndThrowAsync(request, cancellationToken);
 
-        if (currentUser.UsuarioId is not Guid usuarioId)
+        if (currentUser.UsuarioId is not Guid usuarioId ||
+            currentUser.EmpresaId is not Guid empresaId)
             throw new UnauthorizedException("Usuário não autenticado.");
 
         var urlNormalizada = request.Url.Trim();
@@ -33,6 +34,7 @@ public sealed class CriarFonteUseCase(
             cancellationToken);
 
         var fonte = new Fonte(
+            empresaId,
             request.Nome,
             urlNormalizada,
             request.Tipo,

@@ -245,7 +245,7 @@ public sealed class AnexosDocumentoTests
     }
 
     private static Documento CriarDocumento(string? metadados = null) =>
-        new(Guid.NewGuid(), "Termo de apostilamento", "https://www.gov.br/receita/termo-no-01.pdf/view",
+        new(Empresa.PadraoId, Guid.NewGuid(), "Termo de apostilamento", "https://www.gov.br/receita/termo-no-01.pdf/view",
             "RSS", "www.gov.br", "Legislação", null, null, metadados, "hash");
 
     // Armazenamento desligado: o arquivador cai direto no downloader, que é o

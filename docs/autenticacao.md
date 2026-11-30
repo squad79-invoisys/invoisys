@@ -17,6 +17,26 @@ A autenticação usa ASP.NET Core Identity, JWT e Refresh Token.
 - `Administrador`: usuários, fontes, coletas, documentos e configurações.
 - `Operador`: fontes, coletas e documentos.
 - `Consulta`: leitura.
+- `AdministradorPlataforma`: gerencia empresas (criar, listar, ativar e desativar). Não pode ser atribuído pela tela de usuários de uma empresa. O administrador inicial (`BootstrapAdmin`) recebe este papel e fica na "Empresa padrão".
+
+## Empresa (multi-tenant)
+
+Todo usuário pertence a uma empresa. O JWT carrega a claim `empresa_id` e a API filtra fontes, coletas, documentos, auditoria, usuários e chaves de API por ela (filtro global do EF Core). Sem empresa no contexto, nada é retornado. Um Administrador cria e lista apenas usuários da própria empresa, e o login de usuário de empresa inativa é recusado. O worker de coleta automática roda em modo sistema, fora desse filtro.
+
+## API Key
+
+A API pública (`/api/v1`) e o servidor MCP (`/mcp`) usam chaves de API, não JWT.
+
+- Formato: `isk_<prefixo>_<segredo>`. O segredo é mostrado uma única vez, na criação.
+- Enviada em `X-Api-Key: isk_...` ou `Authorization: Bearer isk_...`.
+- Só o prefixo (8 caracteres) e o hash SHA-256 ficam no banco; a comparação usa tempo constante.
+- Escopos `leitura` (sempre) e `escrita`, expressos pela claim `scope`; a chave também carrega `empresa_id` e `api_key_id`.
+- Recusada se estiver revogada, expirada ou se a empresa estiver inativa.
+- Policies `ApiPublicaLeitura` e `ApiPublicaEscrita` (esquema `ApiKey`); o JWT continua sendo o esquema padrão das rotas internas.
+- Limite de 120 requisições por minuto por chave (`429` ao exceder).
+- Gerenciada por um Administrador em **Configurações > Chaves de API** (`/api/api-keys`) e registrada na auditoria; o responsável pelas ações da chave aparece como `API: <nome da chave>`.
+
+Detalhes de uso em [api-publica.md](api-publica.md).
 
 ## Duração
 

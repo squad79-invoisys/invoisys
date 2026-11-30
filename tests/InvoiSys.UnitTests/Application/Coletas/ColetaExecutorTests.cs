@@ -124,21 +124,84 @@ public sealed class ColetaExecutorTests
         medicoes.Itens.Should().NotContain(m => m.Instrumento == "invoisys.documentos.coletados");
     }
 
-    private sealed class Fixture
+    [Fact]
+    public async Task Manual_DevePropagarEmpresaDaFonteParaExecucaoEDocumentos()
     {
-        public Fonte Fonte { get; } = new("Portal", "https://exemplo.com",
+        var empresaId = Guid.NewGuid();
+        var fixture = new Fixture(empresaId);
+
+        await fixture.CriarExecutor().ExecutarManualAsync(
+            fixture.Fonte.Id, Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        fixture.Execucoes.Itens.Should().ContainSingle()
+            .Which.EmpresaId.Should().Be(empresaId);
+        fixture.Documentos.Recebidos.Should().NotBeEmpty()
+            .And.OnlyContain(documento => documento.EmpresaId == empresaId);
+        fixture.Auditoria.Empresas.Should().NotBeEmpty()
+            .And.OnlyContain(id => id == empresaId);
+    }
+
+    [Fact]
+    public async Task Manual_FonteInexistente_DeveLancarNotFoundSemAdquirirLock()
+    {
+        var fixture = new Fixture();
+
+        var act = () => fixture.CriarExecutor().ExecutarManualAsync(
+            Guid.NewGuid(), Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+        fixture.Lock.Aquisicoes.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Automatica_FonteInexistente_DeveRetornarNuloAposAdquirirLock()
+    {
+        var fixture = new Fixture();
+
+        var resposta = await fixture.CriarExecutor().ExecutarAutomaticaSeVencidaAsync(
+            Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        resposta.Should().BeNull();
+        fixture.Lock.Aquisicoes.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Automatica_DevePropagarEmpresaDaFonte()
+    {
+        var empresaId = Guid.NewGuid();
+        var fixture = new Fixture(empresaId);
+        fixture.Relogio.Agora = DateTimeOffset.UtcNow.AddHours(2);
+
+        await fixture.CriarExecutor().ExecutarAutomaticaSeVencidaAsync(
+            fixture.Fonte.Id, TestContext.Current.CancellationToken);
+
+        fixture.Execucoes.Itens.Should().ContainSingle()
+            .Which.EmpresaId.Should().Be(empresaId);
+        fixture.Documentos.Recebidos.Should().NotBeEmpty()
+            .And.OnlyContain(documento => documento.EmpresaId == empresaId);
+    }
+
+    private sealed class Fixture(Guid empresaId)
+    {
+        public Fixture() : this(Empresa.PadraoId)
+        {
+        }
+
+        public Fonte Fonte { get; } = new(empresaId, "Portal", "https://exemplo.com",
             TipoFonte.WebHtml, 60, Guid.NewGuid(), "Outro");
         public RelogioStub Relogio { get; } = new();
         public ExecucoesStub Execucoes { get; } = new();
         public DocumentosStub Documentos { get; } = new();
         public UnitOfWorkStub UnitOfWork { get; } = new();
+        public LockStub Lock { get; } = new();
         public TestMeterFactory MeterFactory { get; } = new();
+        public AuditoriaServiceStub Auditoria { get; } = new();
         public Exception? ErroColetor { get; init; }
 
         public ColetaExecutor CriarExecutor() => new(
             new FonteStub(Fonte), Execucoes, Documentos,
             new ResolverStub(new CollectorStub(ErroColetor)), UnitOfWork,
-            new AuditoriaServiceStub(), new LockStub(), Relogio,
+            Auditoria, Lock, Relogio,
             new ColetaMetrics(MeterFactory, NullLogger<ColetaMetrics>.Instance),
             NullLogger<ColetaExecutor>.Instance);
     }
@@ -151,14 +214,18 @@ public sealed class ColetaExecutorTests
 
     private sealed class LockStub : IFonteColetaLock, IFonteColetaLease
     {
+        public int Aquisicoes { get; private set; }
         public IFonteColetaLease? PosseAtual => this;
         public bool EstaReivindicada => true;
         public Task<bool> TentarReivindicarAsync(CancellationToken token) => Task.FromResult(true);
         public Task RenovarAsync(CancellationToken token) => Task.CompletedTask;
         public Task ValidarTransacaoAsync(System.Data.Common.DbTransaction transaction, CancellationToken token) => Task.CompletedTask;
         public Task RenovarTransacaoAsync(System.Data.Common.DbTransaction transaction, CancellationToken token) => Task.CompletedTask;
-        public Task<IFonteColetaLease?> TentarAdquirirAsync(Guid fonteId, CancellationToken token) =>
-            Task.FromResult<IFonteColetaLease?>(this);
+        public Task<IFonteColetaLease?> TentarAdquirirAsync(Guid fonteId, CancellationToken token)
+        {
+            Aquisicoes++;
+            return Task.FromResult<IFonteColetaLease?>(this);
+        }
         public Task VerificarSessaoAsync(CancellationToken token) => Task.CompletedTask;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
@@ -260,11 +327,25 @@ public sealed class ColetaExecutorTests
 
     private sealed class AuditoriaServiceStub : IAuditoriaService
     {
-        public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
-            Guid? objetoId, CancellationToken cancellationToken) => Task.CompletedTask;
+        public List<Guid> Empresas { get; } = [];
 
         public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
-            Guid? objetoId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken) =>
-            Task.CompletedTask;
+            Guid? objetoId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("A coleta deve informar a empresa da fonte.");
+
+        public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
+            Guid? objetoId, Guid empresaId, CancellationToken cancellationToken)
+        {
+            Empresas.Add(empresaId);
+            return Task.CompletedTask;
+        }
+
+        public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
+            Guid? objetoId, Guid empresaId, Guid? usuarioId, string responsavel,
+            CancellationToken cancellationToken)
+        {
+            Empresas.Add(empresaId);
+            return Task.CompletedTask;
+        }
     }
 }

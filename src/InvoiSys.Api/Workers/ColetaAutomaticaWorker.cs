@@ -1,3 +1,4 @@
+using InvoiSys.Api.Security;
 using InvoiSys.Application.Coletas.ExecutarColeta;
 using InvoiSys.Domain.Repositories;
 using Microsoft.Extensions.Options;
@@ -39,7 +40,7 @@ public sealed class ColetaAutomaticaWorker(
         CancellationToken stoppingToken)
     {
         IReadOnlyList<Guid> interrompidas;
-        await using (var scope = scopeFactory.CreateAsyncScope())
+        await using (var scope = CriarEscopoSistema())
         {
             interrompidas = await scope.ServiceProvider
                 .GetRequiredService<IExecucaoColetaRepository>()
@@ -58,7 +59,7 @@ public sealed class ColetaAutomaticaWorker(
             });
 
         IReadOnlyList<Guid> vencidas;
-        await using (var scope = scopeFactory.CreateAsyncScope())
+        await using (var scope = CriarEscopoSistema())
         {
             vencidas = await scope.ServiceProvider
                 .GetRequiredService<IFonteRepository>()
@@ -77,6 +78,23 @@ public sealed class ColetaAutomaticaWorker(
             });
     }
 
+    // O worker coleta fontes de todas as empresas. Cada documento, execução e
+    // evento recebe a empresa da própria fonte.
+    private AsyncServiceScope CriarEscopoSistema()
+    {
+        var scope = scopeFactory.CreateAsyncScope();
+        try
+        {
+            scope.ServiceProvider.GetRequiredService<TenantContext>().EntrarModoSistema();
+            return scope;
+        }
+        catch
+        {
+            scope.Dispose();
+            throw;
+        }
+    }
+
     private async Task ExecutarFonteAsync(
         Guid fonteId,
         ColetaAutomaticaOptions configuracao,
@@ -88,7 +106,7 @@ public sealed class ColetaAutomaticaWorker(
 
         try
         {
-            await using var scope = scopeFactory.CreateAsyncScope();
+            await using var scope = CriarEscopoSistema();
             var executor = scope.ServiceProvider.GetRequiredService<IColetaExecutor>();
             if (recuperar)
                 await executor.RecuperarInterrompidaAsync(fonteId, timeout.Token);

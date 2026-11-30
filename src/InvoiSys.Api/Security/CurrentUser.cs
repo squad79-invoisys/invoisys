@@ -21,6 +21,15 @@ public sealed class CurrentUser(
     public string? Email =>
         Principal?.FindFirstValue(ClaimTypes.Email);
 
+    public Guid? EmpresaId
+    {
+        get
+        {
+            var value = Principal?.FindFirstValue(InvoiSysClaims.EmpresaId);
+            return Guid.TryParse(value, out var id) && id != Guid.Empty ? id : null;
+        }
+    }
+
     public bool EstaAutenticado =>
         Principal?.Identity?.IsAuthenticated == true;
 }

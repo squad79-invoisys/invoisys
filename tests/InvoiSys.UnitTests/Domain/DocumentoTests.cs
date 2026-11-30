@@ -30,6 +30,6 @@ public sealed class DocumentoTests
     }
 
     private static Documento Criar(string contexto) =>
-        new(Guid.NewGuid(), "Título", "https://exemplo.com/documento", "PDF", "Portal",
+        new(Empresa.PadraoId, Guid.NewGuid(), "Título", "https://exemplo.com/documento", "PDF", "Portal",
             contexto, null, null, null, "hash");
 }

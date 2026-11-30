@@ -1,4 +1,5 @@
 using FluentAssertions;
+using InvoiSys.Domain.Entities;
 using FluentValidation;
 using InvoiSys.Application.Common.Abstractions;
 using InvoiSys.Application.Common.Auditoria;
@@ -93,6 +94,7 @@ public sealed class AlterarPropriaSenhaUseCaseTests
         public Guid? UsuarioId => usuarioId;
         public string? Email => "ana@invoisys.test";
         public bool EstaAutenticado => usuarioId is not null;
+        public Guid? EmpresaId => UsuarioId is null ? null : Empresa.PadraoId;
     }
 
     private sealed class UsuariosStub : IUserManagementService
@@ -110,8 +112,15 @@ public sealed class AlterarPropriaSenhaUseCaseTests
             return Task.FromResult(new UserSummary(usuarioId, "Ana", "ana@invoisys.test", true, ["Operador"]));
         }
 
+        public Task RevogarSessoesDaEmpresaAsync(Guid empresaId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<UserSummary> CriarAsync(string nome, string email, string senha, string perfil,
             CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<UserSummary> CriarNaEmpresaAsync(Guid empresaId, string nome, string email,
+            string senha, string perfil, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public Task<IReadOnlyList<UserSummary>> ListarAsync(CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -135,7 +144,11 @@ public sealed class AlterarPropriaSenhaUseCaseTests
         }
 
         public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
-            Guid? objetoId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
+            Guid? objetoId, Guid empresaId, CancellationToken cancellationToken) =>
+            RegistrarAsync(tipo, atividade, objeto, objetoId, cancellationToken);
+
+        public Task RegistrarAsync(TipoEventoAuditoria tipo, string atividade, string objeto,
+            Guid? objetoId, Guid empresaId, Guid? usuarioId, string responsavel, CancellationToken cancellationToken)
         {
             Registros.Add((tipo, atividade, objeto));
             return Task.CompletedTask;

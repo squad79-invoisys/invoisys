@@ -2,6 +2,7 @@ using FluentValidation;
 using InvoiSys.Application.Common.Auditoria;
 using InvoiSys.Application.Common.Authentication;
 using InvoiSys.Application.Common.Exceptions;
+using InvoiSys.Domain.Entities;
 using InvoiSys.Domain.Enums;
 using InvoiSys.Domain.Repositories;
 
@@ -30,12 +31,18 @@ public sealed class LoginUseCase(
         }
         catch (UnauthorizedException)
         {
+            // Se o e-mail é de um usuário conhecido, a tentativa fica no histórico
+            // da empresa dele (o administrador dela precisa vê-la). Sem usuário
+            // não há empresa confiável: cai na empresa padrão, a da plataforma.
             var email = request.Email.Trim();
+            var empresaId = await authenticationService.ObterEmpresaIdPorEmailAsync(
+                email, cancellationToken) ?? Empresa.PadraoId;
             await auditoriaService.RegistrarAsync(
                 TipoEventoAuditoria.Autenticacao,
                 "Tentativa de login recusada",
                 email,
                 null,
+                empresaId,
                 null,
                 email,
                 cancellationToken);
@@ -48,6 +55,7 @@ public sealed class LoginUseCase(
             "Login realizado",
             resultado.Usuario.Email,
             resultado.Usuario.Id,
+            resultado.Usuario.EmpresaId,
             resultado.Usuario.Id,
             resultado.Usuario.Email,
             cancellationToken);

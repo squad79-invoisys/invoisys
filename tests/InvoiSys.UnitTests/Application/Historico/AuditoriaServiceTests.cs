@@ -29,6 +29,7 @@ public sealed class AuditoriaServiceTests
         registro.Responsavel.Should().Be("operador@invoisys.local");
         registro.EnderecoIp.Should().Be("10.0.0.7");
         registro.ObjetoId.Should().Be(fonteId);
+        registro.EmpresaId.Should().Be(Empresa.PadraoId);
     }
 
     [Fact]
@@ -39,14 +40,33 @@ public sealed class AuditoriaServiceTests
             new CurrentUserStub(null, null),
             new ContextoRequisicaoStub(null),
             repository);
+        var empresaDaFonte = Guid.NewGuid();
 
         await service.RegistrarAsync(
             TipoEventoAuditoria.Coleta, "Coleta automática concluída", "Portal", null,
-            TestContext.Current.CancellationToken);
+            empresaDaFonte, TestContext.Current.CancellationToken);
 
         var registro = repository.Registros.Should().ContainSingle().Subject;
         registro.UsuarioId.Should().BeNull();
         registro.Responsavel.Should().Be(AuditoriaService.ResponsavelSistema);
+        registro.EmpresaId.Should().Be(empresaDaFonte);
+    }
+
+    [Fact]
+    public async Task RegistrarAsync_SemEmpresaNoContexto_DeveFalharFechado()
+    {
+        var repository = new RepositoryStub();
+        var service = new AuditoriaService(
+            new CurrentUserStub(null, null),
+            new ContextoRequisicaoStub(null),
+            repository);
+
+        var act = () => service.RegistrarAsync(
+            TipoEventoAuditoria.Fonte, "Fonte cadastrada", "Portal", null,
+            TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        repository.Registros.Should().BeEmpty();
     }
 
     private sealed class CurrentUserStub(Guid? usuarioId, string? email) : ICurrentUser
@@ -54,6 +74,7 @@ public sealed class AuditoriaServiceTests
         public Guid? UsuarioId { get; } = usuarioId;
         public string? Email { get; } = email;
         public bool EstaAutenticado => UsuarioId is not null;
+        public Guid? EmpresaId => UsuarioId is null ? null : Empresa.PadraoId;
     }
 
     private sealed class ContextoRequisicaoStub(string? enderecoIp) : IContextoRequisicao

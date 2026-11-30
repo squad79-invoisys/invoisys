@@ -10,10 +10,14 @@ public sealed class ExecucaoColeta
     }
 
     private ExecucaoColeta(
+        Guid empresaId,
         Guid fonteId,
         TipoExecucao tipoExecucao,
         Guid? solicitadaPorUsuarioId)
     {
+        if (empresaId == Guid.Empty)
+            throw new DomainException("A empresa da coleta é obrigatória.");
+
         if (fonteId == Guid.Empty)
             throw new DomainException("A fonte é obrigatória.");
 
@@ -27,6 +31,7 @@ public sealed class ExecucaoColeta
             throw new DomainException("A coleta automática não deve possuir usuário solicitante.");
 
         Id = Guid.NewGuid();
+        EmpresaId = empresaId;
         FonteId = fonteId;
         TipoExecucao = tipoExecucao;
         SolicitadaPorUsuarioId = solicitadaPorUsuarioId;
@@ -35,6 +40,7 @@ public sealed class ExecucaoColeta
     }
 
     public Guid Id { get; private set; }
+    public Guid EmpresaId { get; private set; }
     public Guid FonteId { get; private set; }
     public DateTimeOffset Inicio { get; private set; }
     public DateTimeOffset? Fim { get; private set; }
@@ -44,11 +50,13 @@ public sealed class ExecucaoColeta
     public string? MensagemErro { get; private set; }
     public Guid? SolicitadaPorUsuarioId { get; private set; }
 
-    public static ExecucaoColeta IniciarManual(Guid fonteId, Guid usuarioId) =>
-        new(fonteId, TipoExecucao.Manual, usuarioId);
+    /// <param name="empresaId">Empresa dona da fonte (<c>fonte.EmpresaId</c>).</param>
+    public static ExecucaoColeta IniciarManual(Guid empresaId, Guid fonteId, Guid usuarioId) =>
+        new(empresaId, fonteId, TipoExecucao.Manual, usuarioId);
 
-    public static ExecucaoColeta IniciarAutomatica(Guid fonteId) =>
-        new(fonteId, TipoExecucao.Automatica, null);
+    /// <param name="empresaId">Empresa dona da fonte (<c>fonte.EmpresaId</c>).</param>
+    public static ExecucaoColeta IniciarAutomatica(Guid empresaId, Guid fonteId) =>
+        new(empresaId, fonteId, TipoExecucao.Automatica, null);
 
     public void Concluir(int quantidadeDocumentos)
     {

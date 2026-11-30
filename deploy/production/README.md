@@ -33,9 +33,13 @@ para a internet.
 
 ```
 internet --> caddy (80/443, HTTPS automático)
-               |-- /api/*  --> api  (ASP.NET, porta 8080, sem porta pública)
-               |-- /health --> api
-               \-- /*      --> web  (nginx servindo o Blazor WASM)
+               |-- APP_DOMAIN
+               |     |-- /api/*  --> api  (ASP.NET, porta 8080, sem porta pública)
+               |     |-- /health --> api
+               |     \-- /*      --> web  (nginx servindo o Blazor WASM)
+               \-- API_DOMAIN (API pública)
+                     |-- /api/v1/*, /swagger*, /mcp*, /health --> api
+                     \-- qualquer outra rota --> 404
 
                              api --> postgres (sem porta pública, com volume)
 ```
@@ -128,6 +132,10 @@ No painel de DNS, crie os registros **A** apontando para o IP do VPS:
 |------|------|-------|
 | A    | @    | IP do VPS |
 | A    | www  | IP do VPS |
+| A    | apiinvoisys (`API_DOMAIN`) | IP do VPS |
+
+O `API_DOMAIN` (ex.: `apiinvoisys.rg3code.tech`) é o endereço da API pública,
+do Swagger e do servidor MCP. Veja [docs/api-publica.md](../../docs/api-publica.md).
 
 Espere propagar antes de subir, senão o Let's Encrypt falha ao emitir o
 certificado:
@@ -154,7 +162,9 @@ openssl rand -base64 64 | tr -d '\n'
 openssl rand -base64 24
 ```
 
-O primeiro vira o `JWT_KEY`, o segundo a `POSTGRES_PASSWORD`. O arquivo guarda
+O primeiro vira o `JWT_KEY`, o segundo a `POSTGRES_PASSWORD`. Defina também
+`API_DOMAIN` (obrigatório) e, se quiser esconder o Swagger público,
+`API_DOCUMENTACAO=false`. O arquivo guarda
 a senha do banco, então proteja:
 
 ```bash
@@ -276,6 +286,11 @@ fechada no firewall. `docker compose logs caddy` mostra o erro do ACME.
 o banco, confira se a `POSTGRES_PASSWORD` do `.env` bate com o volume
 existente: trocar a senha depois que o volume foi criado não muda a senha do
 Postgres.
+
+**`apiinvoisys...` não abre ou o Swagger dá 404.** Confira o registro A de
+`API_DOMAIN` e se o `.env` define a variável (o compose recusa subir sem ela).
+Só `/api/v1/*`, `/swagger*`, `/mcp*` e `/health` são servidos nesse domínio;
+o resto responde 404 de propósito. Se o Swagger sumiu, veja `API_DOCUMENTACAO`.
 
 **A tela abre mas não loga.** Abra o console do navegador e veja para onde
 vão as chamadas `/api/...`. Elas devem ir para o próprio domínio. Confira o

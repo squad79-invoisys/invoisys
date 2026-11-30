@@ -1,4 +1,5 @@
 using FluentAssertions;
+using InvoiSys.Api.Security;
 using InvoiSys.Api.Workers;
 using InvoiSys.Application.Coletas;
 using InvoiSys.Application.Coletas.ExecutarColeta;
@@ -21,6 +22,8 @@ public sealed class ColetaAutomaticaWorkerTests
         var executor = new BlockingExecutorStub();
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<TenantContext>();
         builder.Services.AddSingleton<IFonteRepository>(new FonteStub([fonte]));
         builder.Services.AddSingleton<IExecucaoColetaRepository>(new ExecucaoStub());
         builder.Services.AddSingleton<IColetaExecutor>(executor);
@@ -49,6 +52,8 @@ public sealed class ColetaAutomaticaWorkerTests
         var sucesso = Guid.NewGuid();
         var executor = new ExecutorStub(falha, sucesso);
         var services = new ServiceCollection();
+        services.AddHttpContextAccessor();
+        services.AddScoped<TenantContext>();
         services.AddSingleton<IFonteRepository>(new FonteStub([falha, sucesso]));
         services.AddSingleton<IExecucaoColetaRepository>(new ExecucaoStub());
         services.AddSingleton<IColetaExecutor>(executor);

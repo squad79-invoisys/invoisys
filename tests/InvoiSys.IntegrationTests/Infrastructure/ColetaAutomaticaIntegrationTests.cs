@@ -1,5 +1,7 @@
 using FluentAssertions;
 using InvoiSys.Application.Coletas.ExecutarColeta;
+using InvoiSys.Application.Common.Abstractions;
+using InvoiSys.Application.Common.Auditoria;
 using InvoiSys.Application.Common.Coletas;
 using InvoiSys.Application.Common.Collectors;
 using InvoiSys.Application.Common.Exceptions;
@@ -248,7 +250,7 @@ public sealed class ColetaAutomaticaIntegrationTests(PostgresFixture fixture)
     public async Task Recuperacao_DeveEsperarLockDeOutraInstancia()
     {
         var fonte = await CriarFonteAsync(1, true);
-        var aberta = ExecucaoColeta.IniciarAutomatica(fonte.Id);
+        var aberta = ExecucaoColeta.IniciarAutomatica(Empresa.PadraoId, fonte.Id);
         await using (var db = fixture.CreateDbContext())
         {
             db.ExecucoesColeta.Add(aberta);
@@ -383,7 +385,7 @@ public sealed class ColetaAutomaticaIntegrationTests(PostgresFixture fixture)
 
             var unidade = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             await unidade.BeginTransactionAsync(Ct);
-            db.ExecucoesColeta.Add(ExecucaoColeta.IniciarAutomatica(fonte.Id));
+            db.ExecucoesColeta.Add(ExecucaoColeta.IniciarAutomatica(Empresa.PadraoId, fonte.Id));
             await unidade.CommitAsync(Ct);
             await Task.Delay(TimeSpan.FromSeconds(3), Ct);
             var commit = () => unidade.CommitTransactionAsync(Ct);
@@ -553,6 +555,16 @@ public sealed class ColetaAutomaticaIntegrationTests(PostgresFixture fixture)
         (await command.ExecuteScalarAsync(Ct)).Should().Be(true);
     }
 
+    // Fora de uma requisição não há usuário nem IP: a auditoria sai como "Sistema".
+    private sealed class ContextoSistemaStub : ICurrentUser, IContextoRequisicao
+    {
+        public Guid? UsuarioId => null;
+        public string? Email => null;
+        public Guid? EmpresaId => null;
+        public bool EstaAutenticado => false;
+        public string? EnderecoIp => null;
+    }
+
     private ServiceProvider CriarServices(CollectorStub collector, CapturingLogger? logs = null)
     {
         var services = new ServiceCollection();
@@ -562,8 +574,14 @@ public sealed class ColetaAutomaticaIntegrationTests(PostgresFixture fixture)
         if (logs is not null)
             services.AddSingleton<ILogger<PostgresFonteColetaLock>>(logs);
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ITenantContext>(TenantSistema.Instancia);
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(fixture.ConnectionString));
+        services.AddSingleton<ContextoSistemaStub>();
+        services.AddSingleton<ICurrentUser>(provider => provider.GetRequiredService<ContextoSistemaStub>());
+        services.AddSingleton<IContextoRequisicao>(provider => provider.GetRequiredService<ContextoSistemaStub>());
+        services.AddScoped<IRegistroAuditoriaRepository, RegistroAuditoriaRepository>();
+        services.AddScoped<IAuditoriaService, AuditoriaService>();
         services.AddScoped<IFonteRepository, FonteRepository>();
         services.AddScoped<IExecucaoColetaRepository, ExecucaoColetaRepository>();
         services.AddScoped<IDocumentoRepository, DocumentoRepository>();
@@ -576,7 +594,7 @@ public sealed class ColetaAutomaticaIntegrationTests(PostgresFixture fixture)
 
     private async Task<Fonte> CriarFonteAsync(int periodicidade, bool vencida, bool ativa = true)
     {
-        var fonte = new Fonte($"Fonte {Guid.NewGuid():N}",
+        var fonte = new Fonte(Empresa.PadraoId, $"Fonte {Guid.NewGuid():N}",
             $"https://exemplo.com/{Guid.NewGuid():N}", TipoFonte.WebHtml,
             periodicidade, Guid.NewGuid(), "Outro");
         if (!ativa)

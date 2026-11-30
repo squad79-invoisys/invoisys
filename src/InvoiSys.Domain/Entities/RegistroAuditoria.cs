@@ -20,6 +20,7 @@ public sealed class RegistroAuditoria
     }
 
     public RegistroAuditoria(
+        Guid empresaId,
         TipoEventoAuditoria tipo,
         string atividade,
         string objeto,
@@ -28,6 +29,9 @@ public sealed class RegistroAuditoria
         string responsavel,
         string? enderecoIp)
     {
+        if (empresaId == Guid.Empty)
+            throw new DomainException("A empresa do evento de auditoria é obrigatória.");
+
         if (!Enum.IsDefined(tipo))
             throw new DomainException("O tipo do evento de auditoria é inválido.");
 
@@ -41,6 +45,7 @@ public sealed class RegistroAuditoria
             throw new DomainException("O responsável pelo evento de auditoria é obrigatório.");
 
         Id = Guid.NewGuid();
+        EmpresaId = empresaId;
         Tipo = tipo;
         Atividade = Limitar(atividade, TamanhoMaximoAtividade);
         Objeto = Limitar(objeto, TamanhoMaximoObjeto);
@@ -54,6 +59,7 @@ public sealed class RegistroAuditoria
     }
 
     public Guid Id { get; private set; }
+    public Guid EmpresaId { get; private set; }
     public TipoEventoAuditoria Tipo { get; private set; }
     public string Atividade { get; private set; } = string.Empty;
     public string Objeto { get; private set; } = string.Empty;

@@ -2,10 +2,13 @@ using System.Net;
 using Aspire.Hosting;
 using Aspire.Hosting.Testing;
 using FluentAssertions;
+using InvoiSys.Application.ApiKeys;
 using InvoiSys.Application.Autenticacao.Login;
 using InvoiSys.Application.Coletas;
 using InvoiSys.Application.Common.Authentication;
 using InvoiSys.Application.Dashboard.ObterResumo;
+using InvoiSys.Application.Empresas;
+using InvoiSys.Application.Empresas.CriarEmpresa;
 using InvoiSys.Application.Fontes;
 using InvoiSys.Application.Fontes.CriarFonte;
 using InvoiSys.Application.Usuarios.CriarUsuario;
@@ -39,6 +42,16 @@ public sealed class ApiFixture : IAsyncLifetime
     public ApiTestClient Admin { get; private set; } = null!;
     public ApiTestClient Operador { get; private set; } = null!;
     public ApiTestClient Consulta { get; private set; } = null!;
+
+    public ApiTestClient AdminB { get; private set; } = null!;
+    public Guid EmpresaBId { get; private set; }
+    public string AdminBEmail { get; private set; } = null!;
+
+    /// <summary>Chaves de API (texto completo) da empresa padrão (A) e da empresa B.</summary>
+    public ApiKeyCriadaResponse ChaveLeituraA { get; private set; } = null!;
+    public ApiKeyCriadaResponse ChaveEscritaA { get; private set; } = null!;
+    public ApiKeyCriadaResponse ChaveLeituraB { get; private set; } = null!;
+    public ApiKeyCriadaResponse ChaveEscritaB { get; private set; } = null!;
 
     public Guid AdminId { get; private set; }
     public Guid OperadorId { get; private set; }
@@ -110,6 +123,53 @@ public sealed class ApiFixture : IAsyncLifetime
         var consulta = await CriarUsuarioAsync("Consulta", cancellationToken);
         var sessaoConsulta = await LoginAsync(consulta.Email, SenhaPadrao, cancellationToken);
         Consulta = CriarClienteAutenticado(sessaoConsulta.AccessToken);
+
+        // Empresa B: criada pelo administrador da plataforma (admin bootstrap).
+        var empresaB = await CriarEmpresaAsync("Empresa B", cancellationToken);
+        EmpresaBId = empresaB.Empresa.Id;
+        AdminBEmail = empresaB.Email;
+        var sessaoB = await LoginAsync(empresaB.Email, SenhaPadrao, cancellationToken);
+        AdminB = CriarClienteAutenticado(sessaoB.AccessToken);
+
+        ChaveLeituraA = await CriarApiKeyAsync(Admin, "leitura-a", [EscoposApiKey.Leitura], cancellationToken);
+        ChaveEscritaA = await CriarApiKeyAsync(Admin, "escrita-a", [EscoposApiKey.Leitura, EscoposApiKey.Escrita], cancellationToken);
+        ChaveLeituraB = await CriarApiKeyAsync(AdminB, "leitura-b", [EscoposApiKey.Leitura], cancellationToken);
+        ChaveEscritaB = await CriarApiKeyAsync(AdminB, "escrita-b", [EscoposApiKey.Leitura, EscoposApiKey.Escrita], cancellationToken);
+    }
+
+    public ApiTestClient CriarClienteApiKey(string chave) =>
+        new(Http, null, chave);
+
+    public async Task<(EmpresaResponse Empresa, string Email)> CriarEmpresaAsync(
+        string nome,
+        CancellationToken cancellationToken)
+    {
+        var email = EmailUnico("admin.empresa");
+        using var response = await Admin.PostAsync(
+            "/api/empresas",
+            new CriarEmpresaRequest(nome, null, $"Administrador {nome}", email, SenhaPadrao),
+            cancellationToken);
+
+        await response.GarantirSucessoAsync(cancellationToken);
+
+        var criada = await response.LerDadosAsync<EmpresaCriadaResponse>(cancellationToken);
+        return (criada.Empresa, email);
+    }
+
+    public async Task<ApiKeyCriadaResponse> CriarApiKeyAsync(
+        ApiTestClient administrador,
+        string nome,
+        IReadOnlyList<string> escopos,
+        CancellationToken cancellationToken)
+    {
+        using var response = await administrador.PostAsync(
+            "/api/api-keys",
+            new CriarApiKeyRequest($"{nome}-{NovoToken()}", escopos, null),
+            cancellationToken);
+
+        await response.GarantirSucessoAsync(cancellationToken);
+
+        return await response.LerDadosAsync<ApiKeyCriadaResponse>(cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
@@ -134,7 +194,7 @@ public sealed class ApiFixture : IAsyncLifetime
             .UseNpgsql(connectionString)
             .Options;
 
-        return new ApplicationDbContext(options);
+        return new ApplicationDbContext(options, TenantSistema.Instancia);
     }
 
     public ApiTestClient ClientePorPerfil(string perfil) => perfil switch

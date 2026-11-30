@@ -13,6 +13,7 @@ public sealed class FonteTests
         var usuarioId = Guid.NewGuid();
 
         var fonte = new Fonte(
+            Empresa.PadraoId,
             "Portal Fiscal",
             "https://exemplo.com/rss",
             TipoFonte.Rss,
@@ -31,6 +32,7 @@ public sealed class FonteTests
     public void CriarFonte_DeveFalhar_QuandoUrlForInvalida()
     {
         var act = () => new Fonte(
+            Empresa.PadraoId,
             "Portal Fiscal",
             "url-invalida",
             TipoFonte.Rss,
@@ -47,6 +49,7 @@ public sealed class FonteTests
     public void Desativar_DeveRegistrarUsuarioDaAlteracao()
     {
         var fonte = new Fonte(
+            Empresa.PadraoId,
             "Portal Fiscal",
             "https://exemplo.com/rss",
             TipoFonte.Rss,
@@ -67,14 +70,14 @@ public sealed class FonteTests
     [InlineData("   ")]
     public void CriarFonte_DeveRejeitarContextoVazio(string contexto)
     {
-        var act = () => new Fonte("Portal", "https://exemplo.com", TipoFonte.Rss, 30, Guid.NewGuid(), contexto);
+        var act = () => new Fonte(Empresa.PadraoId, "Portal", "https://exemplo.com", TipoFonte.Rss, 30, Guid.NewGuid(), contexto);
         act.Should().Throw<DomainException>();
     }
 
     [Fact]
     public void CriarEAtualizar_DeveValidarContextoAposTrim()
     {
-        var fonte = new Fonte("Portal", "https://exemplo.com", TipoFonte.Rss, 30, Guid.NewGuid(), $"  {new string('A', 100)}  ");
+        var fonte = new Fonte(Empresa.PadraoId, "Portal", "https://exemplo.com", TipoFonte.Rss, 30, Guid.NewGuid(), $"  {new string('A', 100)}  ");
         fonte.Contexto.Should().HaveLength(100);
 
         fonte.Atualizar("Portal", fonte.Url, fonte.Tipo, 30, Guid.NewGuid(), "  MOC  ");
@@ -89,6 +92,7 @@ public sealed class FonteTests
     public void CriarFonte_DeveLancarDomainException_QuandoSeletorEmFontePdf()
     {
         var act = () => new Fonte(
+            Empresa.PadraoId,
             "Manual NF-e",
             "https://exemplo.com/manual.pdf",
             TipoFonte.Pdf,
@@ -106,6 +110,7 @@ public sealed class FonteTests
     public void Atualizar_DeveLancarDomainException_QuandoSeletorEmFontePdf()
     {
         var fonte = new Fonte(
+            Empresa.PadraoId,
             "Manual NF-e",
             "https://exemplo.com/manual.pdf",
             TipoFonte.Pdf,

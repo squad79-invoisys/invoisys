@@ -15,7 +15,10 @@ public sealed class FonteRepository(
     {
         var candidatas = await dbContext.Fontes
             .AsNoTracking()
-            .Where(fonte => fonte.Status == StatusFonte.Ativa)
+            .Where(fonte =>
+                fonte.Status == StatusFonte.Ativa &&
+                dbContext.Empresas.Any(empresa =>
+                    empresa.Id == fonte.EmpresaId && empresa.Ativa))
             .Select(fonte => new
             {
                 fonte.Id,

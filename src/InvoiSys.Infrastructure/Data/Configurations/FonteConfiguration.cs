@@ -37,6 +37,12 @@ public sealed class FonteConfiguration : IEntityTypeConfiguration<Fonte>
             .HasMaxLength(100)
             .IsRequired();
 
+        builder.HasOne<Empresa>()
+            .WithMany()
+            .HasForeignKey(x => x.EmpresaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => x.EmpresaId);
         builder.HasIndex(x => x.Url);
         builder.HasIndex(x => x.Status);
         builder.HasIndex(x => x.Contexto);

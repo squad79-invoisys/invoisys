@@ -10,6 +10,9 @@
         <MudNavLink Href="/documentos" Icon="@Icons.Material.Outlined.TableRows">Documentos</MudNavLink>
         <MudNavLink Href="/historico" Icon="@Icons.Material.Outlined.Schedule">Histórico</MudNavLink>
         <MudNavLink Href="/configuracoes" Icon="@Icons.Material.Outlined.Settings">Configurações</MudNavLink>
+        <AuthorizeView Roles="AdministradorPlataforma">
+            <MudNavLink Href="/empresas" Icon="@Icons.Material.Outlined.Business">Empresas</MudNavLink>
+        </AuthorizeView>
     </MudNavMenu>
 
     <div class="sidebar-footer">

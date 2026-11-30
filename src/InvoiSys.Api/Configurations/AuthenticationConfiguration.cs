@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using System.Text;
+using InvoiSys.Api.Security;
 using InvoiSys.Application.Common.Authentication;
 using InvoiSys.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -46,6 +48,20 @@ public static class AuthenticationConfiguration
 
                 options.Events = new JwtBearerEvents
                 {
+                    // "Bearer isk_..." é chave de API (clientes MCP), não JWT:
+                    // o JWT não tenta validar e deixa para o esquema ApiKey.
+                    OnMessageReceived = context =>
+                    {
+                        var authorization = context.Request.Headers.Authorization.ToString();
+                        if (authorization.StartsWith(
+                                "Bearer " + ApiKeyAuthenticationHandler.PrefixoChave,
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            context.NoResult();
+                        }
+
+                        return Task.CompletedTask;
+                    },
                     OnTokenValidated = async context =>
                     {
                         var userIdValue =
@@ -73,9 +89,27 @@ public static class AuthenticationConfiguration
                             context.Fail("Sessão revogada ou inválida.");
                     }
                 };
-            });
+            })
+            .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(
+                PoliticasApiPublica.Esquema,
+                configureOptions: null);
 
-        services.AddAuthorization();
+        // As policies da API pública aceitam só a chave de API: um JWT de
+        // usuário não dá acesso a /api/v1 nem ao MCP, e a chave não dá acesso
+        // às rotas internas (que usam o esquema padrão, JWT).
+        services.AddAuthorizationBuilder()
+            .AddPolicy(PoliticasApiPublica.Leitura, policy => policy
+                .AddAuthenticationSchemes(PoliticasApiPublica.Esquema)
+                .RequireAuthenticatedUser()
+                .RequireClaim(InvoiSysClaims.ApiKeyId)
+                .RequireClaim(InvoiSysClaims.EmpresaId)
+                .RequireClaim(InvoiSysClaims.Scope, InvoiSysClaims.EscopoLeitura))
+            .AddPolicy(PoliticasApiPublica.Escrita, policy => policy
+                .AddAuthenticationSchemes(PoliticasApiPublica.Esquema)
+                .RequireAuthenticatedUser()
+                .RequireClaim(InvoiSysClaims.ApiKeyId)
+                .RequireClaim(InvoiSysClaims.EmpresaId)
+                .RequireClaim(InvoiSysClaims.Scope, InvoiSysClaims.EscopoEscrita));
 
         return services;
     }

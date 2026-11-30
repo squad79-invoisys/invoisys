@@ -34,6 +34,13 @@ public sealed class RegistroAuditoriaConfiguration
             .HasMaxLength(RegistroAuditoria.TamanhoMaximoEnderecoIp);
 
         // Sem FK para usuários/fontes: o histórico deve sobreviver à remoção do objeto.
+        // Empresas não são removidas, então a FK para elas é segura.
+        builder.HasOne<Empresa>()
+            .WithMany()
+            .HasForeignKey(x => x.EmpresaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => x.EmpresaId);
         builder.HasIndex(x => x.OcorridoEm);
         builder.HasIndex(x => x.Tipo);
         builder.HasIndex(x => x.UsuarioId);

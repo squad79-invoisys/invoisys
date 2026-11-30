@@ -13,6 +13,7 @@ public sealed class ExecucaoColetaTests
         var usuarioId = Guid.NewGuid();
 
         var execucao = ExecucaoColeta.IniciarManual(
+            Empresa.PadraoId,
             Guid.NewGuid(),
             usuarioId);
 
@@ -24,7 +25,7 @@ public sealed class ExecucaoColetaTests
     [Fact]
     public void IniciarAutomatica_NaoDevePossuirUsuarioSolicitante()
     {
-        var execucao = ExecucaoColeta.IniciarAutomatica(Guid.NewGuid());
+        var execucao = ExecucaoColeta.IniciarAutomatica(Empresa.PadraoId, Guid.NewGuid());
 
         execucao.TipoExecucao.Should().Be(TipoExecucao.Automatica);
         execucao.SolicitadaPorUsuarioId.Should().BeNull();
@@ -33,7 +34,7 @@ public sealed class ExecucaoColetaTests
     [Fact]
     public void Concluir_DeveRegistrarQuantidadeEFinalizacao()
     {
-        var execucao = ExecucaoColeta.IniciarAutomatica(Guid.NewGuid());
+        var execucao = ExecucaoColeta.IniciarAutomatica(Empresa.PadraoId, Guid.NewGuid());
 
         execucao.Concluir(4);
 
@@ -46,7 +47,7 @@ public sealed class ExecucaoColetaTests
     [Fact]
     public void Concluir_DeveFalhar_QuandoQuantidadeForNegativa()
     {
-        var execucao = ExecucaoColeta.IniciarAutomatica(Guid.NewGuid());
+        var execucao = ExecucaoColeta.IniciarAutomatica(Empresa.PadraoId, Guid.NewGuid());
 
         var act = () => execucao.Concluir(-1);
 
@@ -56,7 +57,7 @@ public sealed class ExecucaoColetaTests
     [Fact]
     public void RegistrarFalha_DeveZerarQuantidadeDeDocumentos()
     {
-        var execucao = ExecucaoColeta.IniciarAutomatica(Guid.NewGuid());
+        var execucao = ExecucaoColeta.IniciarAutomatica(Empresa.PadraoId, Guid.NewGuid());
         execucao.Concluir(4);
 
         execucao.RegistrarFalha("Falha de persistência.");

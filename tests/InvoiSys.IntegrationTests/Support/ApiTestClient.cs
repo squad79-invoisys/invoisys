@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 
 namespace InvoiSys.IntegrationTests.Support;
 
-public sealed class ApiTestClient(HttpClient http, string? accessToken)
+public sealed class ApiTestClient(HttpClient http, string? accessToken, string? apiKey = null)
 {
     public Task<HttpResponseMessage> GetAsync(
         string uri,
@@ -43,6 +43,9 @@ public sealed class ApiTestClient(HttpClient http, string? accessToken)
             request.Headers.Authorization =
                 new AuthenticationHeaderValue("Bearer", accessToken);
         }
+
+        if (!string.IsNullOrWhiteSpace(apiKey))
+            request.Headers.Add("X-Api-Key", apiKey);
 
         if (!string.IsNullOrWhiteSpace(cookie))
             request.Headers.Add("Cookie", cookie);

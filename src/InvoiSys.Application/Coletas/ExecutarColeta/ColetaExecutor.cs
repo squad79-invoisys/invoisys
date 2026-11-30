@@ -60,6 +60,14 @@ public sealed class ColetaExecutor(
         CancellationToken cancellationToken,
         CancellationToken encerramentoToken = default)
     {
+        // No caminho manual a fonte é carregada antes do lock: a consulta é
+        // filtrada por empresa, então uma fonte de outra empresa vira 404 sem
+        // que o chamador chegue a segurar (ou sondar) o lock dela.
+        var fonte = automatica
+            ? null
+            : await fonteRepository.ObterPorIdAsync(fonteId, cancellationToken)
+                ?? throw new NotFoundException("Fonte não encontrada.");
+
         await using var lease = await fonteColetaLock.TentarAdquirirAsync(
             fonteId, cancellationToken);
         if (lease is null)
@@ -72,7 +80,7 @@ public sealed class ColetaExecutor(
             throw new BusinessException("Já existe uma coleta em andamento para esta fonte.");
         }
 
-        var fonte = await fonteRepository.ObterPorIdAsync(fonteId, cancellationToken);
+        fonte ??= await fonteRepository.ObterPorIdAsync(fonteId, cancellationToken);
         if (fonte is null)
         {
             if (automatica)
@@ -110,8 +118,8 @@ public sealed class ColetaExecutor(
         }
 
         var execucao = automatica
-            ? ExecucaoColeta.IniciarAutomatica(fonteId)
-            : ExecucaoColeta.IniciarManual(fonteId, usuarioId!.Value);
+            ? ExecucaoColeta.IniciarAutomatica(fonte.EmpresaId, fonteId)
+            : ExecucaoColeta.IniciarManual(fonte.EmpresaId, fonteId, usuarioId!.Value);
         await execucaoRepository.AdicionarAsync(execucao, cancellationToken);
         var inicioMedicao = Stopwatch.GetTimestamp();
 
@@ -149,7 +157,7 @@ public sealed class ColetaExecutor(
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     return new Documento(
-                        execucao.Id, documento.Titulo, documento.UrlOriginal,
+                        fonte.EmpresaId, execucao.Id, documento.Titulo, documento.UrlOriginal,
                         documento.Tipo, documento.Origem, fonte.Contexto,
                         documento.DataPublicacao, documento.ConteudoTextual,
                         documento.Metadados, documento.Hash);
@@ -174,6 +182,7 @@ public sealed class ColetaExecutor(
                     $"Coleta manual concluída ({quantidadeInserida} documentos)",
                     fonte.Nome,
                     fonte.Id,
+                    fonte.EmpresaId,
                     cancellationToken);
             }
             await unitOfWork.CommitAsync(cancellationToken);
@@ -239,6 +248,7 @@ public sealed class ColetaExecutor(
                         "Coleta manual com falha",
                         fonte.Nome,
                         fonte.Id,
+                        fonte.EmpresaId,
                         auditCts.Token);
                     await unitOfWork.BeginTransactionAsync(auditCts.Token);
                     await unitOfWork.CommitAsync(auditCts.Token);

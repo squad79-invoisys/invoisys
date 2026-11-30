@@ -1,3 +1,4 @@
+using InvoiSys.Application.ApiKeys;
 using InvoiSys.Application.Common.Anexos;
 using InvoiSys.Application.Common.Authentication;
 using InvoiSys.Application.Common.Coletas;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace InvoiSys.Infrastructure;
 
@@ -53,6 +55,7 @@ public static class DependencyInjection
             configuration.GetSection(AnexosOptions.SectionName));
         services.AddSingleton<IArmazenamentoAnexos, R2ArmazenamentoAnexos>();
 
+        services.AddScoped<IEmpresaRepository, EmpresaRepository>();
         services.AddScoped<IFonteRepository, FonteRepository>();
         services.AddScoped<IExecucaoColetaRepository, ExecucaoColetaRepository>();
         services.AddScoped<IDocumentoRepository, DocumentoRepository>();
@@ -66,6 +69,8 @@ public static class DependencyInjection
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<IAuthenticationSessionValidator, AuthenticationSessionValidator>();
         services.AddScoped<IUserManagementService, UserManagementService>();
+        services.AddScoped<IApiKeyService, ApiKeyService>();
+        services.TryAddSingleton(TimeProvider.System);
 
         return services;
     }

@@ -27,6 +27,9 @@ public static class ApiConfiguration
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<TenantContext>();
+        services.AddScoped<ITenantContext>(provider =>
+            provider.GetRequiredService<TenantContext>());
         services.AddScoped<IContextoRequisicao, ContextoRequisicao>();
 
         services.AddApplication();

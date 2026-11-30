@@ -35,6 +35,8 @@ services:
       ConnectionStrings__invoisys: Host=postgres;Port=5432;Database=${POSTGRES_DB:-invoisys};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
       Cors__AllowedOrigins__0: https://${APP_DOMAIN:?defina APP_DOMAIN no .env}
       Jwt__Key: ${JWT_KEY:?defina JWT_KEY no .env}
+      # Swagger da API pública em /swagger (só o documento publica-v1).
+      ApiPublica__DocumentacaoHabilitada: "${API_DOCUMENTACAO:-true}"
       BootstrapAdmin__Nome: ${BOOTSTRAP_ADMIN_NAME:-Administrador}
       BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:?defina BOOTSTRAP_ADMIN_EMAIL no .env}
       BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:?defina BOOTSTRAP_ADMIN_PASSWORD no .env}
@@ -70,6 +72,7 @@ services:
       - "443:443"
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN:?defina API_DOMAIN no .env}
       ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

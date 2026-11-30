@@ -13,6 +13,7 @@ public sealed class RegistroAuditoriaTests
         var usuarioId = Guid.NewGuid();
 
         var registro = new RegistroAuditoria(
+            Empresa.PadraoId,
             TipoEventoAuditoria.Fonte,
             "  Fonte alterada ",
             " Portal Fiscal ",
@@ -36,6 +37,7 @@ public sealed class RegistroAuditoriaTests
         var objeto = new string('a', RegistroAuditoria.TamanhoMaximoObjeto + 50);
 
         var registro = new RegistroAuditoria(
+            Empresa.PadraoId,
             TipoEventoAuditoria.Autenticacao, "Tentativa de login recusada", objeto, null, null, "x", null);
 
         registro.Objeto.Should().HaveLength(RegistroAuditoria.TamanhoMaximoObjeto);
@@ -49,6 +51,7 @@ public sealed class RegistroAuditoriaTests
         string atividade, string objeto, string responsavel)
     {
         var act = () => new RegistroAuditoria(
+            Empresa.PadraoId,
             TipoEventoAuditoria.Coleta, atividade, objeto, null, null, responsavel, null);
 
         act.Should().Throw<DomainException>();
@@ -58,6 +61,7 @@ public sealed class RegistroAuditoriaTests
     public void Construtor_DeveLancarDomainException_QuandoTipoInvalido()
     {
         var act = () => new RegistroAuditoria(
+            Empresa.PadraoId,
             (TipoEventoAuditoria)99, "atividade", "objeto", null, null, "responsavel", null);
 
         act.Should().Throw<DomainException>();

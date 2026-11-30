@@ -108,7 +108,7 @@ public sealed class ListarDocumentosUseCaseTests
             DataInicio = dataInicio;
             DataFim = dataFim;
             return Task.FromResult<(IReadOnlyList<Documento>, int)>((
-                [new Documento(Guid.NewGuid(), "Nota técnica", "https://exemplo.com/nota", "RSS", "Portal", "MOC", null, null, null, "hash")], 12));
+                [new Documento(Empresa.PadraoId, Guid.NewGuid(), "Nota técnica", "https://exemplo.com/nota", "RSS", "Portal", "MOC", null, null, null, "hash")], 12));
         }
     }
 }

@@ -1,0 +1,5 @@
+.chaves-api { display:grid; gap:16px; }
+.chaves-cabecalho { align-items:flex-start; display:flex; gap:16px; justify-content:space-between; }
+.chaves-cabecalho h2 { color:#141c29; font-size:16px; font-weight:700; margin:0; }
+.chaves-cabecalho p { color:#5e697a; font-size:13px; margin:4px 0 0; }
+.chaves-api code { font-size:12px; }

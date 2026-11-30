@@ -50,7 +50,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             .UseNpgsql(ConnectionString)
             .Options;
 
-        return new ApplicationDbContext(options);
+        return new ApplicationDbContext(options, TenantSistema.Instancia);
     }
 
     public async ValueTask DisposeAsync()
@@ -71,7 +71,8 @@ public sealed class PostgresFixture : IAsyncLifetime
                 var migrations = await dbContext.Database
                     .GetAppliedMigrationsAsync(cancellationToken);
 
-                if (migrations.Contains("20261019195813_AdicionaFonteColetaLease"))
+                if (migrations.Any(migration =>
+                        migration.EndsWith("_AdicionaEmpresasEApiKeys", StringComparison.Ordinal)))
                     return;
             }
             catch (Npgsql.NpgsqlException)

@@ -10,6 +10,7 @@ public sealed class Fonte
     }
 
     public Fonte(
+        Guid empresaId,
         string nome,
         string url,
         TipoFonte tipo,
@@ -24,10 +25,14 @@ public sealed class Fonte
         ValidarContexto(contexto);
         ValidarSeletorConteudo(seletorConteudo, tipo);
 
+        if (empresaId == Guid.Empty)
+            throw new DomainException("A empresa da fonte é obrigatória.");
+
         if (criadoPorUsuarioId == Guid.Empty)
             throw new DomainException("O usuário responsável pelo cadastro é obrigatório.");
 
         Id = Guid.NewGuid();
+        EmpresaId = empresaId;
         Nome = nome.Trim();
         Url = url.Trim();
         Tipo = tipo;
@@ -40,6 +45,7 @@ public sealed class Fonte
     }
 
     public Guid Id { get; private set; }
+    public Guid EmpresaId { get; private set; }
     public string Nome { get; private set; } = string.Empty;
     public string Url { get; private set; } = string.Empty;
     public TipoFonte Tipo { get; private set; }

@@ -13,6 +13,9 @@ using InvoiSys.Application.Documentos.Anexos;
 using InvoiSys.Application.Documentos.ConsultarDocumento;
 using InvoiSys.Application.Documentos.ListarDocumentos;
 using InvoiSys.Application.Documentos.ObterResumo;
+using InvoiSys.Application.Empresas.AlterarStatusEmpresa;
+using InvoiSys.Application.Empresas.CriarEmpresa;
+using InvoiSys.Application.Empresas.ListarEmpresas;
 using InvoiSys.Application.Fontes.AlterarStatusFonte;
 using InvoiSys.Application.Fontes.AtualizarFonte;
 using InvoiSys.Application.Fontes.ConsultarFonte;
@@ -77,6 +80,10 @@ public static class DependencyInjection
         services.AddScoped<IAlterarStatusUsuarioUseCase, AlterarStatusUsuarioUseCase>();
         services.AddScoped<IRedefinirSenhaUseCase, RedefinirSenhaUseCase>();
         services.AddScoped<IAlterarPropriaSenhaUseCase, AlterarPropriaSenhaUseCase>();
+
+        services.AddScoped<ICriarEmpresaUseCase, CriarEmpresaUseCase>();
+        services.AddScoped<IListarEmpresasUseCase, ListarEmpresasUseCase>();
+        services.AddScoped<IAlterarStatusEmpresaUseCase, AlterarStatusEmpresaUseCase>();
 
         return services;
     }

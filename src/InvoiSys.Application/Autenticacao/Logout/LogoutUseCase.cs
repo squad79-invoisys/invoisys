@@ -26,6 +26,7 @@ public sealed class LogoutUseCase(
             "Logout realizado",
             sessao.Email,
             sessao.UsuarioId,
+            sessao.EmpresaId,
             sessao.UsuarioId,
             sessao.Email,
             cancellationToken);

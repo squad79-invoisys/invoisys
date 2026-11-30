@@ -1,0 +1,170 @@
+@using System.Net
+@using InvoiSys.Application.ApiKeys
+@inject IApiKeysClient ApiKeysClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IConfiguration Configuration
+
+<section class="chaves-api" aria-label="Chaves de API">
+    <div class="chaves-cabecalho">
+        <div>
+            <h2>Chaves de API</h2>
+            <p>
+                Permitem que sistemas externos e assistentes de IA acessem os dados da sua empresa.
+                Consulte a <a href="@UrlDocumentacao" target="_blank" rel="noopener noreferrer">documentação da API</a>.
+            </p>
+        </div>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                   OnClick="NovaChaveAsync">Nova chave</MudButton>
+    </div>
+
+    @if (_erro is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3">@_erro</MudAlert>
+    }
+
+    <MudTable Items="_chaves" Loading="_carregando" Elevation="0" Outlined="true" Class="rounded-lg"
+              Hover="true" Dense="true">
+        <HeaderContent>
+            <MudTh>Nome</MudTh>
+            <MudTh>Prefixo</MudTh>
+            <MudTh>Escopos</MudTh>
+            <MudTh>Criada em</MudTh>
+            <MudTh>Expira em</MudTh>
+            <MudTh>Último uso</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh Style="text-align:right;">Ações</MudTh>
+        </HeaderContent>
+        <RowTemplate Context="chave">
+            <MudTd DataLabel="Nome">@chave.Nome</MudTd>
+            <MudTd DataLabel="Prefixo"><code>isk_@(chave.Prefixo)…</code></MudTd>
+            <MudTd DataLabel="Escopos">
+                @foreach (var escopo in chave.Escopos)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="mr-1">@escopo</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Criada em">@Formatar(chave.CriadaEm)</MudTd>
+            <MudTd DataLabel="Expira em">@(chave.ExpiraEm is null ? "Nunca" : Formatar(chave.ExpiraEm))</MudTd>
+            <MudTd DataLabel="Último uso">@(chave.UltimoUsoEm is null ? "Nunca usada" : Formatar(chave.UltimoUsoEm))</MudTd>
+            <MudTd DataLabel="Status">
+                @{
+                    var status = ObterStatus(chave);
+                }
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                         Color="@(status == "Ativa" ? Color.Success : Color.Default)">@status</MudChip>
+            </MudTd>
+            <MudTd DataLabel="Ações" Style="text-align:right;">
+                @if (chave.RevogadaEm is null)
+                {
+                    <MudTooltip Text="Revogar chave">
+                        <MudIconButton Icon="@Icons.Material.Outlined.Block" Color="Color.Error" Size="Size.Small"
+                                       aria-label="@($"Revogar a chave {chave.Nome}")"
+                                       OnClick="@(() => RevogarAsync(chave))" />
+                    </MudTooltip>
+                }
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText Typo="Typo.body2" Class="pa-4">Nenhuma chave de API criada.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+</section>
+
+@code {
+    private IReadOnlyList<ApiKeyResponse> _chaves = [];
+    private bool _carregando = true;
+    private string? _erro;
+
+    // A documentação (Swagger) fica na API, que pode estar em outra origem.
+    private string UrlDocumentacao =>
+        new Uri(new Uri(new Uri(Navigation.BaseUri), Configuration["ApiBaseUrl"] ?? "https://localhost:7101/"), "swagger").ToString();
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        _carregando = true;
+        _erro = null;
+
+        try
+        {
+            var resposta = await ApiKeysClient.ListarAsync();
+            _chaves = resposta.Dados ?? [];
+        }
+        catch (Refit.ApiException exception)
+        {
+            Console.Error.WriteLine(exception);
+            _erro = exception.StatusCode == HttpStatusCode.Forbidden
+                ? "Você não tem permissão para gerenciar chaves de API."
+                : MensagensApi.Extrair(exception) ?? "Não foi possível carregar as chaves de API.";
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            _erro = "Não foi possível acessar a API. Tente novamente.";
+        }
+        finally
+        {
+            _carregando = false;
+        }
+    }
+
+    private async Task NovaChaveAsync()
+    {
+        var options = new DialogOptions { CloseButton = true, CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<NovaChaveApiDialog>("Nova chave de API", options);
+        await dialog.Result;
+
+        // A chave pode ter sido criada mesmo que o diálogo seja fechado depois de exibi-la.
+        await CarregarAsync();
+    }
+
+    private async Task RevogarAsync(ApiKeyResponse chave)
+    {
+        var confirmado = await DialogService.ShowMessageBoxAsync(
+            "Revogar chave",
+            $"Revogar a chave \"{chave.Nome}\"? Integrações que a usam deixarão de funcionar imediatamente. Esta ação não pode ser desfeita.",
+            yesText: "Revogar",
+            cancelText: "Cancelar");
+
+        if (confirmado != true)
+            return;
+
+        try
+        {
+            var resposta = await ApiKeysClient.RevogarAsync(chave.Id);
+
+            if (!resposta.Sucesso)
+            {
+                Snackbar.Add(resposta.Mensagem, Severity.Error);
+                return;
+            }
+
+            Snackbar.Add("Chave revogada.", Severity.Success);
+            await CarregarAsync();
+        }
+        catch (Refit.ApiException exception)
+        {
+            Console.Error.WriteLine(exception);
+            Snackbar.Add(MensagensApi.Extrair(exception) ?? "Não foi possível revogar a chave.", Severity.Error);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            Snackbar.Add("Não foi possível acessar a API. Tente novamente.", Severity.Error);
+        }
+    }
+
+    private static string ObterStatus(ApiKeyResponse chave)
+    {
+        if (chave.RevogadaEm is not null)
+            return "Revogada";
+
+        return chave.ExpiraEm is not null && chave.ExpiraEm <= DateTimeOffset.UtcNow ? "Expirada" : "Ativa";
+    }
+
+    private static string Formatar(DateTimeOffset? data) =>
+        data!.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+}

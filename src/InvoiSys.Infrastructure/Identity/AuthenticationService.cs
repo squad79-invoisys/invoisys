@@ -6,6 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InvoiSys.Infrastructure.Identity;
 
+// Login, refresh e logout rodam antes de existir empresa no contexto, então
+// as consultas de usuário daqui ignoram o filtro de empresa de propósito.
+// O e-mail é único na plataforma inteira, e o token emitido carrega a
+// empresa do próprio usuário.
 internal sealed class AuthenticationService(
     UserManager<ApplicationUser> userManager,
     ApplicationDbContext dbContext,
@@ -14,16 +18,38 @@ internal sealed class AuthenticationService(
     private const string MensagemCredenciaisInvalidas =
         "E-mail ou senha inválidos.";
 
+    private const string MensagemEmpresaInativa =
+        "A empresa desta conta está inativa. Procure o administrador da plataforma.";
+
     private const string MensagemContaBloqueada =
         "Conta bloqueada temporariamente por excesso de tentativas. " +
         "Tente novamente mais tarde.";
+
+    public async Task<Guid?> ObterEmpresaIdPorEmailAsync(
+        string email,
+        CancellationToken cancellationToken)
+    {
+        var emailNormalizado = userManager.NormalizeEmail(email.Trim());
+
+        return await dbContext.Users
+            .IgnoreQueryFilters([ApplicationDbContext.FiltroEmpresa])
+            .AsNoTracking()
+            .Where(usuario => usuario.NormalizedEmail == emailNormalizado)
+            .Select(usuario => (Guid?)usuario.EmpresaId)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 
     public async Task<AuthenticationResult> LoginAsync(
         string email,
         string senha,
         CancellationToken cancellationToken)
     {
-        var usuario = await userManager.FindByEmailAsync(email);
+        var emailNormalizado = userManager.NormalizeEmail(email);
+        var usuario = await dbContext.Users
+            .IgnoreQueryFilters([ApplicationDbContext.FiltroEmpresa])
+            .FirstOrDefaultAsync(
+                item => item.NormalizedEmail == emailNormalizado,
+                cancellationToken);
 
         if (usuario is null || !usuario.Ativo)
             throw new UnauthorizedException(MensagemCredenciaisInvalidas);
@@ -42,6 +68,11 @@ internal sealed class AuthenticationService(
         }
 
         await userManager.ResetAccessFailedCountAsync(usuario);
+
+        // Checado só depois da senha, para não revelar a quem não tem a
+        // senha que o e-mail existe e de qual situação é a empresa.
+        if (!await EmpresaAtivaAsync(usuario.EmpresaId, cancellationToken))
+            throw new UnauthorizedException(MensagemEmpresaInativa);
 
         var perfis = await userManager.GetRolesAsync(usuario);
         var sessaoId = Guid.NewGuid();
@@ -71,7 +102,8 @@ internal sealed class AuthenticationService(
                 usuario.Id,
                 usuario.Nome,
                 usuario.Email ?? string.Empty,
-                perfis.ToList()));
+                perfis.ToList(),
+                usuario.EmpresaId));
     }
 
     public async Task<AuthenticationResult> RefreshAsync(
@@ -84,6 +116,7 @@ internal sealed class AuthenticationService(
         var hash = JwtTokenService.GerarHash(refreshToken);
 
         var sessao = await dbContext.RefreshTokens
+            .IgnoreQueryFilters([ApplicationDbContext.FiltroEmpresa])
             .Include(token => token.Usuario)
             .FirstOrDefaultAsync(
                 token => token.TokenHash == hash,
@@ -92,7 +125,8 @@ internal sealed class AuthenticationService(
         if (sessao is null ||
             sessao.RevogadoEm is not null ||
             sessao.ExpiraEm <= DateTimeOffset.UtcNow ||
-            !sessao.Usuario.Ativo)
+            !sessao.Usuario.Ativo ||
+            !await EmpresaAtivaAsync(sessao.Usuario.EmpresaId, cancellationToken))
         {
             throw new UnauthorizedException("Sessão inválida ou expirada.");
         }
@@ -122,7 +156,8 @@ internal sealed class AuthenticationService(
                 sessao.Usuario.Id,
                 sessao.Usuario.Nome,
                 sessao.Usuario.Email ?? string.Empty,
-                perfis.ToList()));
+                perfis.ToList(),
+                sessao.Usuario.EmpresaId));
     }
 
     public async Task<SessaoEncerrada?> LogoutAsync(
@@ -135,6 +170,7 @@ internal sealed class AuthenticationService(
         var hash = JwtTokenService.GerarHash(refreshToken);
 
         var sessao = await dbContext.RefreshTokens
+            .IgnoreQueryFilters([ApplicationDbContext.FiltroEmpresa])
             .Include(token => token.Usuario)
             .FirstOrDefaultAsync(
                 token => token.TokenHash == hash,
@@ -148,6 +184,16 @@ internal sealed class AuthenticationService(
 
         return new SessaoEncerrada(
             sessao.UserId,
-            sessao.Usuario.Email ?? string.Empty);
+            sessao.Usuario.Email ?? string.Empty,
+            sessao.Usuario.EmpresaId);
     }
+
+    private Task<bool> EmpresaAtivaAsync(
+        Guid empresaId,
+        CancellationToken cancellationToken) =>
+        dbContext.Empresas
+            .AsNoTracking()
+            .AnyAsync(
+                empresa => empresa.Id == empresaId && empresa.Ativa,
+                cancellationToken);
 }
