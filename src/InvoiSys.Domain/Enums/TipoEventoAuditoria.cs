@@ -6,6 +6,7 @@ public enum TipoEventoAuditoria
     Fonte = 2,
     Autenticacao = 3,
     Usuario = 4,
-    ApiKey = 5,
-    Empresa = 6
+    Alerta = 5,
+    ApiKey = 6,
+    Empresa = 7
 }
